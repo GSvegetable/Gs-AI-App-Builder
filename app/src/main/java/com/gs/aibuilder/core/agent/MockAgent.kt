@@ -26,7 +26,7 @@ class MockAgent : IdeationAgent {
 
     override suspend fun handle(request: AgentRequest): AgentTurn {
         return when (val input = request.input) {
-            is UserInput.Annotated -> onAnnotated(input.annotation)
+            is UserInput.Annotated -> onAnnotated(input.annotation, request)
             is UserInput.ChoicePicked -> onPicked(input.labels)
             is UserInput.Text -> onText(input.text)
         }
@@ -178,8 +178,9 @@ class MockAgent : IdeationAgent {
         }
     }
 
-    private fun onAnnotated(annotation: Annotation): AgentTurn {
+    private fun onAnnotated(annotation: Annotation, request: AgentRequest): AgentTurn {
         val note = annotation.note.ifBlank { "这里再改改" }
+        val coords = AnnotationPayload.compact(annotation, request.blocks)
         val id = annotation.blockId
         val revised: Block = when {
             id.startsWith("pa") -> PaletteBlock(
@@ -205,8 +206,9 @@ class MockAgent : IdeationAgent {
             )
         }
         return AgentTurn(
-            text = "圈到了 —— 「" + annotation.blockLabel + "」的这里。我按你说的改了，" +
-                "不满意就再圈一次。",
+            text = "圈到了 —— 「" + annotation.blockLabel + "」的这里" +
+                (if (coords.isEmpty()) "" else "（" + coords + "）") +
+                "。我按你说的改了，不满意就再圈一次。",
             choices = listOf(
                 Choice("a1", "对了", "继续往下"),
                 Choice("a2", "方向对但还差点", "再调一版"),

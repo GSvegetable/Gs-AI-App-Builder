@@ -16,8 +16,13 @@ data class AgentRequest(
     val conversation: List<Message>,
     val blocks: List<Block>,
     val annotations: List<Annotation>,
-    val input: UserInput
-)
+    val input: UserInput,
+    /** 设备像素密度，用来把画布坐标换算成像素。 */
+    val density: Float = 2f
+) {
+    /** 圈注的文本载荷：坐标 + 用户说明，模型可直接读。 */
+    fun annotationPayload(): String = AnnotationPayload.render(annotations, blocks, density)
+}
 
 data class AgentTurn(
     val text: String,

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -31,6 +32,8 @@ import com.gs.aibuilder.ui.theme.Ink
 @Composable
 fun StudioRoot(vm: StudioViewModel = viewModel()) {
     val state by vm.state.collectAsState()
+    val density = LocalDensity.current.density
+    SideEffect { vm.setDensity(density) }
     PixelSplitLayout(
         chat = {
             ChatPanel(

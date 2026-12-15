@@ -34,6 +34,13 @@ class StudioViewModel(
     private val _state = MutableStateFlow(StudioState())
     val state: StateFlow<StudioState> = _state.asStateFlow()
 
+    private var density: Float = 2f
+
+    /** 由 UI 层注入设备像素密度，圈注坐标要换算成像素时用。 */
+    fun setDensity(value: Float) {
+        density = value
+    }
+
     fun send(text: String) {
         val clean = text.trim()
         if (clean.isEmpty()) return
@@ -108,7 +115,8 @@ class StudioViewModel(
                 conversation = snapshot.messages,
                 blocks = snapshot.blocks,
                 annotations = snapshot.annotations,
-                input = input
+                input = input,
+                density = density
             )
             val turn = agent.handle(request)
             delay(240)
