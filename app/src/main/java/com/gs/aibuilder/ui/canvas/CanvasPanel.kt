@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -22,8 +23,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
@@ -49,7 +50,6 @@ import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -66,16 +66,19 @@ import com.gs.aibuilder.core.model.StrokePoint
 import com.gs.aibuilder.core.model.TextBlock
 import com.gs.aibuilder.core.model.Tone
 import com.gs.aibuilder.core.store.StudioState
-import com.gs.aibuilder.ui.theme.Brick
-import com.gs.aibuilder.ui.theme.Cream
-import com.gs.aibuilder.ui.theme.CreamHi
-import com.gs.aibuilder.ui.theme.Dim
-import com.gs.aibuilder.ui.theme.Gold
+import com.gs.aibuilder.ui.theme.Accent
+import com.gs.aibuilder.ui.theme.AccentSoft
+import com.gs.aibuilder.ui.theme.Clay
+import com.gs.aibuilder.ui.theme.Hair
 import com.gs.aibuilder.ui.theme.Ink
+import com.gs.aibuilder.ui.theme.InkDeep
 import com.gs.aibuilder.ui.theme.Kicker
-import com.gs.aibuilder.ui.theme.Moss
-import com.gs.aibuilder.ui.theme.PixelSurface
-import com.gs.aibuilder.ui.theme.Sand
+import com.gs.aibuilder.ui.theme.Panel
+import com.gs.aibuilder.ui.theme.PanelHi
+import com.gs.aibuilder.ui.theme.Sage
+import com.gs.aibuilder.ui.theme.Text
+import com.gs.aibuilder.ui.theme.TextDim
+import com.gs.aibuilder.ui.theme.TextFaint
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -127,7 +130,7 @@ fun CanvasPanel(
     Column(
         modifier
             .fillMaxSize()
-            .background(Cream)
+            .background(Panel)
     ) {
         CanvasTopBar(
             zoom = zoom.floatValue,
@@ -156,7 +159,7 @@ fun CanvasPanel(
                 while (x < size.width) {
                     var y = 0f
                     while (y < size.height) {
-                        drawCircle(color = Sand, radius = 2.2f * density.density, center = Offset(x, y))
+                        drawCircle(color = Hair, radius = 1.6f * density.density, center = Offset(x, y))
                         y += gap
                     }
                     x += gap
@@ -256,8 +259,8 @@ fun CanvasPanel(
                                     stroke.points.drop(1).forEach { p -> path.lineTo(p.x, p.y) }
                                     drawPath(
                                         path = path,
-                                        color = Brick,
-                                        style = Stroke(width = 4f)
+                                        color = Accent,
+                                        style = Stroke(width = 3.5f)
                                     )
                                 }
                             }
@@ -290,18 +293,17 @@ fun CanvasPanel(
 
                 Box(
                     Modifier
-                        .align(Alignment.BottomCenter)
+                        .align(Alignment.BottomEnd)
                         .padding(12.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     androidx.compose.material3.Text(
                         mode.label + modeHint(mode),
                         modifier = Modifier
-                            .background(Ink)
+                            .background(Ink, RoundedCornerShape(10.dp))
                             .padding(horizontal = 10.dp, vertical = 6.dp),
-                        color = Gold,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
+                        color = TextDim,
+                        fontWeight = FontWeight.Medium,
                         fontSize = 10.sp
                     )
                 }
@@ -339,14 +341,14 @@ fun CanvasPanel(
 }
 
 private fun modeHint(mode: CanvasMode): String = when (mode) {
-    CanvasMode.SELECT -> "：拖动块可以挪位置"
-    CanvasMode.PAN -> "：拖动空白处平移画布"
-    CanvasMode.TEXT -> "：点一下放一个文字块"
-    CanvasMode.SHAPE -> "：点一下放一个形状"
-    CanvasMode.NOTE -> "：点一下贴一张便签"
-    CanvasMode.PEN -> "：按住拖动自由画"
-    CanvasMode.RECT -> "：在块上拖一个框，圈出想改的地方"
-    CanvasMode.AI -> "：问 AI"
+    CanvasMode.SELECT -> " · 拖动块挪位置"
+    CanvasMode.PAN -> " · 拖空白处平移"
+    CanvasMode.TEXT -> " · 点一下放文字"
+    CanvasMode.SHAPE -> " · 点一下放形状"
+    CanvasMode.NOTE -> " · 点一下贴便签"
+    CanvasMode.PEN -> " · 按住拖动自由画"
+    CanvasMode.RECT -> " · 在块上拖个框，圈出想改的地方"
+    CanvasMode.AI -> " · 问 AI"
 }
 
 @Composable
@@ -359,34 +361,24 @@ private fun CanvasTopBar(
     Row(
         Modifier
             .fillMaxWidth()
-            .background(Ink)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .background(Panel)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier
-                .size(14.dp)
-                .background(Gold)
-                .border(2.dp, Cream, RoundedCornerShape(1.dp))
-        )
-        Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             androidx.compose.material3.Text(
                 "AI 空间",
-                color = Cream,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Black,
-                fontSize = 13.sp,
-                letterSpacing = 1.sp
+                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                color = Text
             )
-            Kicker("CANVAS · AI 的通道", color = Dim)
+            Spacer(Modifier.height(2.dp))
+            Kicker(blockCount.toString() + " 个块 · " + ((zoom * 100).roundToInt()) + "%")
         }
         ToolChip(text = "整理", onClick = onArrange)
         Spacer(Modifier.width(6.dp))
-        ToolChip(text = "-", onClick = { onZoom(-0.15f) })
-        ToolChip(text = "+", onClick = { onZoom(0.15f) })
+        ToolChip(text = "−", onClick = { onZoom(-0.15f) })
         Spacer(Modifier.width(6.dp))
-        Kicker("×" + ((zoom * 100).roundToInt()) + "%  " + blockCount + " 块", color = Dim)
+        ToolChip(text = "+", onClick = { onZoom(0.15f) })
     }
 }
 
@@ -399,9 +391,10 @@ private fun ToolBar(
     Row(
         Modifier
             .fillMaxWidth()
-            .background(Ink)
-            .padding(horizontal = 6.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            .background(Panel)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         ToolChip(text = "选", active = mode == CanvasMode.SELECT, onClick = { onSelect(CanvasMode.SELECT) })
@@ -411,8 +404,7 @@ private fun ToolBar(
         ToolChip(text = "签", active = mode == CanvasMode.NOTE, onClick = { onSelect(CanvasMode.NOTE) })
         ToolChip(text = "笔", active = mode == CanvasMode.PEN, onClick = { onSelect(CanvasMode.PEN) })
         ToolChip(text = "圈", active = mode == CanvasMode.RECT, onClick = { onSelect(CanvasMode.RECT) })
-        Spacer(Modifier.width(4.dp))
-        ToolChip(text = "AI", active = mode == CanvasMode.AI, onClick = onAskAi)
+        ToolChip(text = "问 AI", active = mode == CanvasMode.AI, onClick = onAskAi)
     }
 }
 
@@ -420,18 +412,18 @@ private fun ToolBar(
 private fun ToolChip(text: String, active: Boolean = false, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(36.dp)
-            .background(if (active) Gold else Sand)
-            .border(3.dp, if (active) Ink else Cream, RoundedCornerShape(3.dp))
-            .clickable { onClick() },
+            .heightIn(min = 32.dp)
+            .background(if (active) AccentSoft else PanelHi, RoundedCornerShape(10.dp))
+            .border(1.dp, if (active) Accent else Hair, RoundedCornerShape(10.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 11.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center
     ) {
         androidx.compose.material3.Text(
             text,
-            color = Ink,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Black,
-            fontSize = 13.sp
+            color = if (active) Accent else TextDim,
+            fontWeight = FontWeight.Medium,
+            fontSize = 12.sp
         )
     }
 }
@@ -475,12 +467,12 @@ private fun BlockItem(
                     bottom = annotation.rect.bottom * h
                 )
                 drawRect(
-                    color = Brick,
+                    color = Accent,
                     topLeft = rect.topLeft,
                     size = rect.size,
-                    style = Stroke(width = 4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f)))
+                    style = Stroke(width = 3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 9f)))
                 )
-                drawRect(color = Brick.copy(alpha = 0.12f), topLeft = rect.topLeft, size = rect.size)
+                drawRect(color = Accent.copy(alpha = 0.10f), topLeft = rect.topLeft, size = rect.size)
             }
         }
 
@@ -517,10 +509,10 @@ private fun BlockItem(
                     val e = dragNow
                     if (s != null && e != null) {
                         drawRect(
-                            color = Brick,
+                            color = Accent,
                             topLeft = Offset(minOf(s.x, e.x), minOf(s.y, e.y)),
                             size = Size(abs(e.x - s.x), abs(e.y - s.y)),
-                            style = Stroke(width = 4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f)))
+                            style = Stroke(width = 3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 9f)))
                         )
                     }
                 }
@@ -554,39 +546,34 @@ private fun SpecStrip(spec: List<com.gs.aibuilder.core.model.SpecItem>) {
     Row(
         Modifier
             .fillMaxWidth()
-            .background(Ink)
-            .padding(horizontal = 6.dp, vertical = 5.dp),
+            .background(Panel)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Kicker("条目", color = Gold)
-        Spacer(Modifier.width(6.dp))
+        Kicker("条目", color = TextDim)
+        Spacer(Modifier.width(8.dp))
         Row(
             Modifier
                 .weight(1f)
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             spec.forEach { item ->
-                val bg = when (item.status) {
-                    com.gs.aibuilder.core.model.SpecStatus.FIXED -> Gold
-                    com.gs.aibuilder.core.model.SpecStatus.PENDING -> Sand
-                    com.gs.aibuilder.core.model.SpecStatus.REJECTED -> Color(0xFF8A7B5C)
+                val (bg, border, fg) = when (item.status) {
+                    com.gs.aibuilder.core.model.SpecStatus.FIXED -> Triple(PanelHi, Hair, Text)
+                    com.gs.aibuilder.core.model.SpecStatus.PENDING -> Triple(Panel, TextFaint, TextDim)
+                    com.gs.aibuilder.core.model.SpecStatus.REJECTED -> Triple(Panel, Color(0xFF4A4744), TextFaint)
                 }
                 Box(
                     Modifier
-                        .background(bg)
-                        .border(
-                            3.dp,
-                            if (item.status == com.gs.aibuilder.core.model.SpecStatus.PENDING) Dim else Ink,
-                            RoundedCornerShape(3.dp)
-                        )
-                        .padding(horizontal = 6.dp, vertical = 3.dp)
+                        .background(bg, RoundedCornerShape(9.dp))
+                        .border(1.dp, border, RoundedCornerShape(9.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     androidx.compose.material3.Text(
                         item.text,
-                        color = if (item.status == com.gs.aibuilder.core.model.SpecStatus.REJECTED) Cream else Ink,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Medium,
+                        color = fg,
+                        fontWeight = FontWeight.Normal,
                         fontSize = 10.sp,
                         maxLines = 1
                     )
@@ -604,26 +591,25 @@ private fun AnnotationStrip(
     Row(
         Modifier
             .fillMaxWidth()
-            .background(Sand)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .background(AccentSoft)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Kicker("圈注 " + annotations.size, color = Brick)
+        Kicker("圈注 " + annotations.size, color = Accent)
         Spacer(Modifier.width(8.dp))
         annotations.takeLast(3).forEach { annotation ->
             Box(
                 Modifier
                     .padding(end = 6.dp)
-                    .background(CreamHi)
-                    .border(3.dp, Ink, RoundedCornerShape(3.dp))
+                    .background(Panel, RoundedCornerShape(9.dp))
+                    .border(1.dp, Hair, RoundedCornerShape(9.dp))
                     .clickable { onClear(annotation.id) }
-                    .padding(horizontal = 6.dp, vertical = 3.dp)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 androidx.compose.material3.Text(
                     annotation.note.ifBlank { annotation.blockLabel },
-                    color = Ink,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Medium,
+                    color = TextDim,
+                    fontWeight = FontWeight.Normal,
                     fontSize = 10.sp,
                     maxLines = 1
                 )
@@ -639,22 +625,25 @@ private fun BoxScope.EmptyCanvasHint() {
             .align(Alignment.Center)
             .padding(24.dp)
     ) {
-        PixelSurface(Modifier.fillMaxWidth(), bg = CreamHi) {
-            Column(Modifier.padding(14.dp)) {
-                Kicker("空画布", color = Dim)
-                Spacer(Modifier.height(8.dp))
-                androidx.compose.material3.Text(
-                    "AI 会把想到的东西摆在这里",
-                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                    color = Ink
-                )
-                Spacer(Modifier.height(6.dp))
-                androidx.compose.material3.Text(
-                    "先在左边说一句话。",
-                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                    color = Dim
-                )
-            }
+        Column(
+            Modifier
+                .background(PanelHi, RoundedCornerShape(14.dp))
+                .border(1.dp, Hair, RoundedCornerShape(14.dp))
+                .padding(16.dp)
+        ) {
+            Kicker("空画布")
+            Spacer(Modifier.height(8.dp))
+            androidx.compose.material3.Text(
+                "AI 会把想到的东西摆在这里",
+                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                color = Text
+            )
+            Spacer(Modifier.height(6.dp))
+            androidx.compose.material3.Text(
+                "先在左边说一句话。",
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                color = TextFaint
+            )
         }
     }
 }
@@ -668,98 +657,99 @@ private fun MarkDialog(
     var note by remember { mutableStateOf("") }
     val presets = listOf("太空了", "再简洁点", "换成暖色", "这块不要了")
     Dialog(onDismissRequest = onDismiss) {
-        PixelSurface(Modifier.fillMaxWidth(), bg = CreamHi) {
-            Column(Modifier.padding(14.dp)) {
-                Kicker("圈注 · " + mark.blockLabel, color = Brick)
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .background(Panel, RoundedCornerShape(16.dp))
+                .border(1.dp, Hair, RoundedCornerShape(16.dp))
+                .padding(16.dp)
+        ) {
+            Column {
+                Kicker("圈注 · " + mark.blockLabel, color = Accent)
                 Spacer(Modifier.height(8.dp))
                 androidx.compose.material3.Text(
                     "你想让 AI 怎么改这块？",
                     style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-                    color = Ink
+                    color = Text
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     presets.forEach { preset ->
                         Box(
                             Modifier
-                                .background(Sand)
-                                .border(3.dp, Ink, RoundedCornerShape(3.dp))
+                                .background(PanelHi, RoundedCornerShape(9.dp))
+                                .border(1.dp, Hair, RoundedCornerShape(9.dp))
                                 .clickable { note = preset }
-                                .padding(horizontal = 8.dp, vertical = 5.dp)
+                                .padding(horizontal = 9.dp, vertical = 6.dp)
                         ) {
                             androidx.compose.material3.Text(
                                 preset,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.Normal,
                                 fontSize = 11.sp,
-                                color = Ink
+                                color = TextDim
                             )
                         }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = 42.dp)
-                        .background(Cream)
-                        .border(3.dp, Ink, RoundedCornerShape(3.dp))
-                        .padding(horizontal = 10.dp, vertical = 10.dp)
+                        .background(PanelHi, RoundedCornerShape(10.dp))
+                        .border(1.dp, Hair, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 11.dp, vertical = 11.dp)
                 ) {
                     if (note.isEmpty()) {
                         androidx.compose.material3.Text(
                             "写一句就行，比如：这里太空了",
                             style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                            color = Dim
+                            color = TextFaint
                         )
                     }
                     BasicTextField(
                         value = note,
                         onValueChange = { note = it },
                         textStyle = TextStyle(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.Normal,
                             fontSize = 13.sp,
-                            color = Ink
+                            color = Text
                         ),
                         modifier = Modifier.fillMaxWidth(),
-                        cursorBrush = SolidColor(Ink)
+                        cursorBrush = SolidColor(TextDim)
                     )
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(
                         Modifier
                             .weight(1f)
-                            .heightIn(min = 42.dp)
-                            .background(Sand)
-                            .border(3.dp, Ink, RoundedCornerShape(3.dp))
+                            .heightIn(min = 40.dp)
+                            .background(PanelHi, RoundedCornerShape(10.dp))
+                            .border(1.dp, Hair, RoundedCornerShape(10.dp))
                             .clickable { onDismiss() },
                         contentAlignment = Alignment.Center
                     ) {
                         androidx.compose.material3.Text(
                             "取消",
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                            fontWeight = FontWeight.Medium,
                             fontSize = 12.sp,
-                            color = Ink
+                            color = TextDim
                         )
                     }
                     Box(
                         Modifier
                             .weight(1f)
-                            .heightIn(min = 42.dp)
-                            .background(Gold)
-                            .border(3.dp, Ink, RoundedCornerShape(3.dp))
+                            .heightIn(min = 40.dp)
+                            .background(Accent, RoundedCornerShape(10.dp))
                             .clickable { onConfirm(note) },
                         contentAlignment = Alignment.Center
                     ) {
                         androidx.compose.material3.Text(
                             "告诉 AI",
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                            fontWeight = FontWeight.Medium,
                             fontSize = 12.sp,
-                            color = Ink
+                            color = InkDeep
                         )
                     }
                 }

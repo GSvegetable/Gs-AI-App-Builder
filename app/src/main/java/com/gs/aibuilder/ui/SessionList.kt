@@ -25,20 +25,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gs.aibuilder.core.model.SessionSummary
-import com.gs.aibuilder.ui.theme.Cream
-import com.gs.aibuilder.ui.theme.CreamHi
-import com.gs.aibuilder.ui.theme.Dim
-import com.gs.aibuilder.ui.theme.Gold
+import com.gs.aibuilder.ui.theme.Hair
+import com.gs.aibuilder.ui.theme.IconMenu
+import com.gs.aibuilder.ui.theme.IconSearch
 import com.gs.aibuilder.ui.theme.Ink
-import com.gs.aibuilder.ui.theme.Moss
-import com.gs.aibuilder.ui.theme.Sand
+import com.gs.aibuilder.ui.theme.Panel
+import com.gs.aibuilder.ui.theme.PanelHi
+import com.gs.aibuilder.ui.theme.Text
+import com.gs.aibuilder.ui.theme.TextDim
+import com.gs.aibuilder.ui.theme.TextFaint
 
-/** 历史对话：和聊天区在同一条导航流里，参考 Claude App 的左列。 */
+/**
+ * 历史对话列表，参照 Claude App 左列：搜索框 + 一行标题 + 右侧时间。
+ */
 @Composable
 fun SessionList(
     sessions: List<SessionSummary>,
@@ -53,105 +56,112 @@ fun SessionList(
     }
     Column(
         modifier
-            .background(Ink)
+            .background(Panel)
+            .border(1.dp, Hair, RoundedCornerShape(16.dp))
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            androidx.compose.material3.Text(
-                "对话",
-                color = Cream,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Black,
-                fontSize = 13.sp,
-                letterSpacing = 1.sp
-            )
-        }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp)
-                .background(Sand)
-                .border(3.dp, Cream, RoundedCornerShape(3.dp))
-                .padding(horizontal = 8.dp, vertical = 8.dp)
-        ) {
-            if (query.isEmpty()) {
-                androidx.compose.material3.Text(
-                    "搜索对话",
-                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                    color = Dim
+            Box(
+                Modifier
+                    .size(30.dp)
+                    .background(PanelHi, RoundedCornerShape(10.dp))
+                    .clickable { },
+                contentAlignment = Alignment.Center
+            ) {
+                IconMenu(Modifier.size(15.dp), color = Text)
+            }
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(34.dp)
+                    .background(PanelHi, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 9.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (query.isEmpty()) {
+                    androidx.compose.material3.Text(
+                        "搜索对话",
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        color = TextFaint
+                    )
+                }
+                BasicTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    textStyle = TextStyle(
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 12.sp,
+                        color = Text
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    cursorBrush = SolidColor(TextDim)
                 )
             }
-            BasicTextField(
-                value = query,
-                onValueChange = { query = it },
-                textStyle = TextStyle(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 12.sp,
-                    color = Ink
-                ),
-                modifier = Modifier.fillMaxWidth(),
-                cursorBrush = SolidColor(Ink)
-            )
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier
+                    .size(30.dp)
+                    .background(PanelHi, RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                IconSearch(Modifier.size(15.dp), color = TextDim)
+            }
         }
-        Spacer(Modifier.height(8.dp))
+
         if (filtered.isEmpty()) {
             androidx.compose.material3.Text(
                 "还没有历史对话",
-                modifier = Modifier.padding(14.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                color = Dim
+                color = TextFaint
             )
         }
+
         LazyColumn(Modifier.weight(1f)) {
             items(filtered, key = { it.id }) { item ->
                 val active = item.id == currentId
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        .padding(horizontal = 6.dp, vertical = 1.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         Modifier
                             .weight(1f)
-                            .background(if (active) Gold else Color0)
-                            .border(3.dp, if (active) Ink else Cream, RoundedCornerShape(3.dp))
+                            .background(if (active) PanelHi else androidx.compose.ui.graphics.Color.Transparent)
                             .clickable { onOpen(item.id) }
-                            .padding(horizontal = 8.dp, vertical = 8.dp)
+                            .padding(horizontal = 10.dp, vertical = 9.dp)
                     ) {
-                        Column {
-                            androidx.compose.material3.Text(
-                                item.title,
-                                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                                color = Ink,
-                                maxLines = 1
-                            )
-                            androidx.compose.material3.Text(
-                                relativeTime(item.updatedAt),
-                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                                color = if (active) Ink else Dim
-                            )
-                        }
+                        androidx.compose.material3.Text(
+                            item.title,
+                            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                            color = if (active) Text else TextDim,
+                            maxLines = 1
+                        )
                     }
+                    androidx.compose.material3.Text(
+                        relativeTime(item.updatedAt),
+                        modifier = Modifier.padding(start = 6.dp, end = 8.dp),
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        color = TextFaint,
+                        maxLines = 1
+                    )
                     Box(
                         Modifier
-                            .padding(start = 4.dp)
-                            .size(26.dp)
-                            .background(Sand)
-                            .border(3.dp, Cream, RoundedCornerShape(3.dp))
+                            .size(24.dp)
+                            .background(PanelHi, RoundedCornerShape(8.dp))
                             .clickable { onDelete(item.id) },
                         contentAlignment = Alignment.Center
                     ) {
                         androidx.compose.material3.Text(
                             "×",
-                            color = Cream,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                            color = TextDim,
                             fontSize = 13.sp
                         )
                     }
@@ -160,8 +170,6 @@ fun SessionList(
         }
     }
 }
-
-private val Color0 = androidx.compose.ui.graphics.Color(0xFF171717)
 
 private fun relativeTime(ts: Long): String {
     if (ts <= 0L) return ""

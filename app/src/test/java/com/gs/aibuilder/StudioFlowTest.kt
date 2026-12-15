@@ -12,7 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import com.gs.aibuilder.ui.StudioRoot
-import com.gs.aibuilder.ui.theme.PixelTheme
+import com.gs.aibuilder.ui.theme.ClaudeTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,7 +56,7 @@ class StudioFlowTest {
     @Test
     fun ideaFlow() {
         rule.setContent {
-            PixelTheme {
+            ClaudeTheme {
                 StudioRoot()
             }
         }
@@ -64,7 +64,7 @@ class StudioFlowTest {
         shot("01-empty.png")
 
         rule.onNodeWithTag("chat-input").performTextInput("我想设计一个插排，但没什么好想法")
-        rule.onNodeWithText("▶").performClick()
+        rule.onNodeWithTag("chat-send").performClick()
         settle(3000)
         rule.onNodeWithText("先把感觉摊开再说", substring = true).assertExists()
         shot("02-first-reply.png")

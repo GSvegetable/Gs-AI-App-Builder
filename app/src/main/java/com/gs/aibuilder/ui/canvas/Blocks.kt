@@ -21,10 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,44 +32,46 @@ import com.gs.aibuilder.core.model.BulletsBlock
 import com.gs.aibuilder.core.model.ImageBlock
 import com.gs.aibuilder.core.model.PaletteBlock
 import com.gs.aibuilder.core.model.SketchBlock
-import com.gs.aibuilder.core.model.SpecStatus
 import com.gs.aibuilder.core.model.ShapeBlock
 import com.gs.aibuilder.core.model.ShapeKind
 import com.gs.aibuilder.core.model.SketchKind
+import com.gs.aibuilder.core.model.SpecStatus
 import com.gs.aibuilder.core.model.TextBlock
 import com.gs.aibuilder.core.model.Tone
-import com.gs.aibuilder.ui.theme.Brick
-import com.gs.aibuilder.ui.theme.Cream
-import com.gs.aibuilder.ui.theme.CreamHi
-import com.gs.aibuilder.ui.theme.Dim
-import com.gs.aibuilder.ui.theme.Gold
+import com.gs.aibuilder.ui.theme.Accent
+import com.gs.aibuilder.ui.theme.Clay
+import com.gs.aibuilder.ui.theme.Hair
 import com.gs.aibuilder.ui.theme.Ink
+import com.gs.aibuilder.ui.theme.InkDeep
 import com.gs.aibuilder.ui.theme.Kicker
-import com.gs.aibuilder.ui.theme.Moss
-import com.gs.aibuilder.ui.theme.PixelSurface
-import com.gs.aibuilder.ui.theme.Sand
-import com.gs.aibuilder.ui.theme.Sky
+import com.gs.aibuilder.ui.theme.Panel
+import com.gs.aibuilder.ui.theme.PanelHi
+import com.gs.aibuilder.ui.theme.Sage
+import com.gs.aibuilder.ui.theme.Text
+import com.gs.aibuilder.ui.theme.TextDim
+import com.gs.aibuilder.ui.theme.TextFaint
 
+/** 内容块的色板，深色底上调低饱和，避免抢掉文字。 */
 fun toneColor(tone: Tone): Color = when (tone) {
-    Tone.GOLD -> Gold
-    Tone.SKY -> Sky
-    Tone.MOSS -> Moss
-    Tone.INK -> Ink
-    Tone.CREAM -> Cream
-    Tone.CLAY -> Brick
+    Tone.GOLD -> Color(0xFFC9A46A)
+    Tone.SKY -> Color(0xFF7C9BB0)
+    Tone.MOSS -> Color(0xFF8A9A7B)
+    Tone.INK -> Color(0xFF4A4845)
+    Tone.CREAM -> Color(0xFFD8D2C6)
+    Tone.CLAY -> Color(0xFFB0745C)
 }
 
 @Composable
 fun BlockCard(block: Block, status: SpecStatus = SpecStatus.FIXED) {
     val bg = when (status) {
-        SpecStatus.FIXED -> CreamHi
-        SpecStatus.PENDING -> Cream
-        SpecStatus.REJECTED -> Color(0xFFC9BFA4)
+        SpecStatus.FIXED -> PanelHi
+        SpecStatus.PENDING -> Color(0xFF262523)
+        SpecStatus.REJECTED -> Color(0xFF1E1D1C)
     }
     val border = when (status) {
-        SpecStatus.FIXED -> Ink
-        SpecStatus.PENDING -> Dim
-        SpecStatus.REJECTED -> Color(0xFF8A7B5C)
+        SpecStatus.FIXED -> Hair
+        SpecStatus.PENDING -> TextFaint
+        SpecStatus.REJECTED -> Color(0xFF4A4744)
     }
     val tag = when (status) {
         SpecStatus.FIXED -> null
@@ -78,26 +79,31 @@ fun BlockCard(block: Block, status: SpecStatus = SpecStatus.FIXED) {
         SpecStatus.REJECTED -> "已否决"
     }
     val density = LocalDensity.current.density
-    PixelSurface(
-        Modifier.fillMaxSize(),
-        bg = bg,
-        borderColor = border,
-        shadow = status == SpecStatus.FIXED,
-        dashed = status != SpecStatus.FIXED
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(bg, RoundedCornerShape(12.dp))
+            .border(1.dp, border, RoundedCornerShape(12.dp))
     ) {
-        Column(Modifier.fillMaxSize().padding(10.dp)) {
+        Column(Modifier.fillMaxSize().padding(11.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
-                        .size(10.dp)
-                        .background(if (status == SpecStatus.REJECTED) Dim else Gold)
-                        .border(2.dp, Ink, RoundedCornerShape(1.dp))
+                        .size(7.dp)
+                        .background(
+                            when (status) {
+                                SpecStatus.FIXED -> Accent
+                                SpecStatus.PENDING -> TextFaint
+                                SpecStatus.REJECTED -> Clay
+                            },
+                            RoundedCornerShape(2.dp)
+                        )
                 )
-                Spacer(Modifier.width(6.dp))
-                Kicker(block.label, color = Brown2)
+                Spacer(Modifier.width(7.dp))
+                Kicker(block.label, color = TextDim)
                 if (tag != null) {
                     Spacer(Modifier.width(6.dp))
-                    Kicker(tag, color = if (status == SpecStatus.PENDING) Dim else Brick)
+                    Kicker(tag, color = if (status == SpecStatus.PENDING) TextFaint else Clay)
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -112,14 +118,14 @@ fun BlockCard(block: Block, status: SpecStatus = SpecStatus.FIXED) {
         }
         if (status == SpecStatus.REJECTED) {
             Canvas(Modifier.fillMaxSize()) {
-                val step = 18f * density
+                val step = 16f * density
                 var x = -size.height
                 while (x < size.width + size.height) {
                     drawLine(
-                        color = Color(0x55211D15),
+                        color = Color(0x33211D15),
                         start = Offset(x, size.height),
                         end = Offset(x + size.height, 0f),
-                        strokeWidth = 4f
+                        strokeWidth = 3f
                     )
                     x += step
                 }
@@ -128,14 +134,12 @@ fun BlockCard(block: Block, status: SpecStatus = SpecStatus.FIXED) {
     }
 }
 
-private val Brown2 = Color(0xFF211D15)
-
 @Composable
 private fun TextBlockBody(body: String) {
     androidx.compose.material3.Text(
         body,
         style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-        color = Brown2,
+        color = Text,
         modifier = Modifier.fillMaxWidth()
     )
 }
@@ -147,16 +151,15 @@ private fun BulletsBody(items: List<String>) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Box(
                     Modifier
-                        .padding(top = 5.dp)
-                        .size(8.dp)
-                        .background(Moss)
-                        .border(2.dp, Ink, RoundedCornerShape(1.dp))
+                        .padding(top = 6.dp)
+                        .size(6.dp)
+                        .background(Sage, RoundedCornerShape(2.dp))
                 )
                 Spacer(Modifier.width(8.dp))
                 androidx.compose.material3.Text(
                     item,
                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                    color = Brown2
+                    color = TextDim
                 )
             }
         }
@@ -170,9 +173,9 @@ private fun PaletteBody(colors: List<String>, caption: String) {
             Box(
                 Modifier
                     .padding(end = 6.dp)
-                    .size(34.dp)
-                    .background(Color(android.graphics.Color.parseColor(hex)))
-                    .border(3.dp, Ink, RoundedCornerShape(2.dp))
+                    .size(30.dp)
+                    .background(Color(android.graphics.Color.parseColor(hex)), RoundedCornerShape(6.dp))
+                    .border(1.dp, Hair, RoundedCornerShape(6.dp))
             )
         }
     }
@@ -180,7 +183,7 @@ private fun PaletteBody(colors: List<String>, caption: String) {
     androidx.compose.material3.Text(
         caption,
         style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-        color = Dim
+        color = TextFaint
     )
 }
 
@@ -191,15 +194,15 @@ private fun ColumnScope.ImageBody(tone: Tone, caption: String, hint: String) {
         Modifier
             .fillMaxWidth()
             .weight(1f)
-            .background(base)
-            .border(3.dp, Ink, RoundedCornerShape(2.dp))
+            .background(base.copy(alpha = 0.22f), RoundedCornerShape(8.dp))
+            .border(1.dp, Hair, RoundedCornerShape(8.dp))
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val step = size.width / 6f
             var i = 0
             while (i < 14) {
                 drawLine(
-                    color = Ink.copy(alpha = 0.16f),
+                    color = base.copy(alpha = 0.30f),
                     start = Offset(i * step, size.height),
                     end = Offset(i * step + size.height * 0.5f, 0f),
                     strokeWidth = 6f
@@ -212,11 +215,10 @@ private fun ColumnScope.ImageBody(tone: Tone, caption: String, hint: String) {
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(6.dp)
-                .background(Ink)
+                .background(Ink, RoundedCornerShape(4.dp))
                 .padding(horizontal = 5.dp, vertical = 2.dp),
-            color = Cream,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Black,
+            color = TextDim,
+            fontWeight = FontWeight.Medium,
             fontSize = 9.sp
         )
     }
@@ -224,7 +226,7 @@ private fun ColumnScope.ImageBody(tone: Tone, caption: String, hint: String) {
     androidx.compose.material3.Text(
         caption,
         style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-        color = Brown2
+        color = TextDim
     )
 }
 
@@ -234,8 +236,8 @@ private fun ColumnScope.SketchBody(kind: SketchKind, variant: Int, caption: Stri
         Modifier
             .fillMaxWidth()
             .weight(1f)
-            .background(Sand)
-            .border(3.dp, Ink, RoundedCornerShape(2.dp))
+            .background(Color(0xFF262523), RoundedCornerShape(8.dp))
+            .border(1.dp, Hair, RoundedCornerShape(8.dp))
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
@@ -247,15 +249,15 @@ private fun ColumnScope.SketchBody(kind: SketchKind, variant: Int, caption: Stri
                     val bodyW = w * 0.84f
                     val bodyH = h * 0.40f
                     drawRect(
-                        color = CreamHi,
+                        color = Panel,
                         topLeft = Offset(bodyLeft, bodyTop),
                         size = Size(bodyW, bodyH)
                     )
                     drawRect(
-                        color = Ink,
+                        color = TextDim,
                         topLeft = Offset(bodyLeft, bodyTop),
                         size = Size(bodyW, bodyH),
-                        style = Stroke(width = 5f)
+                        style = Stroke(width = 4f)
                     )
                     val count = 3 + variant
                     val gap = bodyW / (count + 1)
@@ -263,27 +265,22 @@ private fun ColumnScope.SketchBody(kind: SketchKind, variant: Int, caption: Stri
                         val cx = bodyLeft + gap * i
                         val cy = bodyTop + bodyH / 2f
                         drawCircle(
-                            color = Ink,
+                            color = TextDim,
                             radius = bodyH * 0.26f,
                             center = Offset(cx, cy),
-                            style = Stroke(width = 5f)
-                        )
-                        drawRect(
-                            color = Ink,
-                            topLeft = Offset(cx - 5f, cy - bodyH * 0.13f),
-                            size = Size(10f, bodyH * 0.26f)
+                            style = Stroke(width = 4f)
                         )
                     }
                     if (variant >= 1) {
                         drawRect(
-                            color = Gold,
+                            color = Accent.copy(alpha = 0.7f),
                             topLeft = Offset(bodyLeft, bodyTop + bodyH),
                             size = Size(bodyW, h * 0.06f)
                         )
                     }
                     if (variant >= 2) {
                         drawRect(
-                            color = Moss,
+                            color = Sage.copy(alpha = 0.6f),
                             topLeft = Offset(bodyLeft + bodyW * 0.04f, bodyTop - h * 0.12f),
                             size = Size(bodyW * 0.30f, h * 0.08f)
                         )
@@ -291,7 +288,14 @@ private fun ColumnScope.SketchBody(kind: SketchKind, variant: Int, caption: Stri
                 }
                 SketchKind.MOOD_GRID -> {
                     val cell = w / 3.4f
-                    val tones = listOf(Gold, Sky, Moss, Brick, Sand, Ink)
+                    val tones = listOf(
+                        Color(0xFFC9A46A),
+                        Color(0xFF7C9BB0),
+                        Sage,
+                        Clay,
+                        Color(0xFF7E7A72),
+                        Color(0xFF4A4845)
+                    )
                     tones.forEachIndexed { index, c ->
                         val r = index / 3
                         val col = index % 3
@@ -299,7 +303,7 @@ private fun ColumnScope.SketchBody(kind: SketchKind, variant: Int, caption: Stri
                             color = c,
                             topLeft = Offset(w * 0.08f + col * cell, h * 0.12f + r * cell),
                             size = Size(cell * 0.82f, cell * 0.82f),
-                            style = Stroke(width = 4f)
+                            style = Stroke(width = 3f)
                         )
                     }
                 }
@@ -310,7 +314,7 @@ private fun ColumnScope.SketchBody(kind: SketchKind, variant: Int, caption: Stri
                         val sx = ((seed * (i + 3)) % 90).toFloat() / 100f
                         val sy = ((seed * (i + 5)) % 80).toFloat() / 100f
                         drawRect(
-                            color = if (i % 3 == 0) Gold else Ink.copy(alpha = 0.75f),
+                            color = if (i % 3 == 0) Accent.copy(alpha = 0.7f) else TextDim.copy(alpha = 0.6f),
                             topLeft = Offset(w * sx, h * sy),
                             size = Size(w * 0.12f, h * 0.12f)
                         )
@@ -324,7 +328,7 @@ private fun ColumnScope.SketchBody(kind: SketchKind, variant: Int, caption: Stri
     androidx.compose.material3.Text(
         caption,
         style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-        color = Dim
+        color = TextFaint
     )
 }
 
@@ -334,8 +338,8 @@ private fun ColumnScope.ShapeBody(kind: ShapeKind, tone: Tone) {
         Modifier
             .fillMaxWidth()
             .weight(1f)
-            .background(Sand)
-            .border(3.dp, Ink, RoundedCornerShape(2.dp))
+            .background(Color(0xFF262523), RoundedCornerShape(8.dp))
+            .border(1.dp, Hair, RoundedCornerShape(8.dp))
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val color = toneColor(tone)
@@ -346,13 +350,13 @@ private fun ColumnScope.ShapeBody(kind: ShapeKind, tone: Tone) {
                     color = color,
                     topLeft = Offset(w * 0.18f, h * 0.18f),
                     size = Size(w * 0.64f, h * 0.64f),
-                    style = Stroke(width = 8f)
+                    style = Stroke(width = 6f)
                 )
                 ShapeKind.CIRCLE -> drawCircle(
                     color = color,
                     radius = minOf(w, h) * 0.32f,
                     center = Offset(w * 0.5f, h * 0.5f),
-                    style = Stroke(width = 8f)
+                    style = Stroke(width = 6f)
                 )
                 ShapeKind.TRIANGLE -> {
                     val path = androidx.compose.ui.graphics.Path().apply {
@@ -361,7 +365,7 @@ private fun ColumnScope.ShapeBody(kind: ShapeKind, tone: Tone) {
                         lineTo(w * 0.16f, h * 0.82f)
                         close()
                     }
-                    drawPath(path, color = color, style = Stroke(width = 8f))
+                    drawPath(path, color, style = Stroke(width = 6f))
                 }
             }
         }

@@ -12,6 +12,7 @@ import com.gs.aibuilder.core.agent.LlmAgent
 import com.gs.aibuilder.core.agent.MockAgent
 import com.gs.aibuilder.core.agent.PartialReply
 import com.gs.aibuilder.core.agent.UserInput
+import com.gs.aibuilder.core.llm.LlmProvider
 import com.gs.aibuilder.core.llm.LlmSettings
 import com.gs.aibuilder.core.model.Annotation
 import com.gs.aibuilder.core.model.Block
@@ -42,6 +43,10 @@ data class StudioState(
     val spec: List<SpecItem> = emptyList(),
     val thinking: Boolean = false,
     val modelConnected: Boolean = false,
+    val provider: LlmProvider = LlmProvider.DEEPSEEK,
+    val apiKey: String = "",
+    val baseUrl: String = "",
+    val model: String = "",
     val sessions: List<SessionSummary> = emptyList(),
     val sessionId: String = "",
     val error: String? = null
@@ -52,7 +57,16 @@ class StudioViewModel(
     private val store: SessionStore
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(StudioState(modelConnected = settings.configured))
+    private val _state = MutableStateFlow(
+        StudioState(
+            modelConnected = settings.configured,
+            provider = settings.provider,
+            apiKey = settings.apiKeyOf(settings.provider),
+            baseUrl = settings.baseUrlOf(settings.provider),
+            model = settings.modelOf(settings.provider),
+            thinking = settings.thinking
+        )
+    )
     val state: StateFlow<StudioState> = _state.asStateFlow()
 
     private var density: Float = 2f
@@ -66,25 +80,73 @@ class StudioViewModel(
     }
 
     fun setApiKey(key: String) {
-        settings.apiKey = key
-        _state.update { it.copy(modelConnected = settings.configured) }
+        settings.setApiKey(settings.provider, key)
+        _state.update { it.copy(modelConnected = settings.configured, apiKey = key) }
     }
 
     fun setThinking(value: Boolean) {
         settings.thinking = value
+        _state.update { it.copy(thinking = value) }
     }
 
     fun setModel(model: String) {
-        settings.model = model
+        settings.setModel(settings.provider, model)
+        _state.update { it.copy(model = model) }
     }
 
     fun setBaseUrl(url: String) {
-        settings.baseUrl = url
+        settings.setBaseUrl(settings.provider, url)
+        _state.update { it.copy(baseUrl = url) }
+    }
+
+    /** 设置里选定来源：切过去就换一整套地址 / 模型 / key。 */
+    fun applyProvider(provider: LlmProvider, key: String, base: String, model: String, thinking: Boolean) {
+        settings.provider = provider
+        settings.setApiKey(provider, key)
+        settings.setBaseUrl(provider, base)
+        settings.setModel(provider, model)
+        settings.thinking = thinking
+        _state.update {
+            it.copy(
+                provider = provider,
+                modelConnected = settings.configured,
+                apiKey = key,
+                baseUrl = base,
+                model = model,
+                thinking = thinking,
+                error = null
+            )
+        }
+    }
+
+    /** 一键切换：在 DeepSeek 和本地模型之间跳，保留两边各自存好的配置。 */
+    fun toggleProvider() {
+        val next = if (settings.provider == LlmProvider.DEEPSEEK) {
+            LlmProvider.LOCAL
+        } else {
+            LlmProvider.DEEPSEEK
+        }
+        settings.provider = next
+        _state.update {
+            it.copy(
+                provider = next,
+                modelConnected = settings.configured,
+                apiKey = settings.apiKeyOf(next),
+                baseUrl = settings.baseUrlOf(next),
+                model = settings.modelOf(next),
+                error = null
+            )
+        }
     }
 
     fun newSession() {
         _state.value = StudioState(
             modelConnected = settings.configured,
+            provider = settings.provider,
+            apiKey = settings.apiKeyOf(settings.provider),
+            baseUrl = settings.baseUrlOf(settings.provider),
+            model = settings.modelOf(settings.provider),
+            thinking = settings.thinking,
             sessions = store.list(),
             sessionId = UUID.randomUUID().toString()
         )
@@ -98,6 +160,11 @@ class StudioViewModel(
             annotations = session.annotations,
             spec = session.spec,
             modelConnected = settings.configured,
+            provider = settings.provider,
+            apiKey = settings.apiKeyOf(settings.provider),
+            baseUrl = settings.baseUrlOf(settings.provider),
+            model = settings.modelOf(settings.provider),
+            thinking = settings.thinking,
             sessions = store.list(),
             sessionId = session.id
         )

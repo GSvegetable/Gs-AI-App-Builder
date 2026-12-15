@@ -1,4 +1,4 @@
-# 架构说明 · v0.2
+# 架构说明 · v0.4
 
 > 这份文档记录的是**已经定下来的东西**和**已经搭好的骨架**。
 > 还没定的事写在最后一节，不作为结论。
@@ -164,6 +164,20 @@ DeepSeek 的 flash / v4-pro 都是**推理模型**，默认先吐 reasoning_cont
 思考太长会把 token 预算吃光、正文变空，所以默认关思考（`thinking: {type: disabled}`），
 设置里可以打开。
 
+## 6.6 两条模型通道
+
+```kotlin
+enum class LlmProvider { DEEPSEEK, LOCAL }
+```
+
+- 地址、模型名、key **按来源分开存**（`p_<provider>_api/base/model`），
+  一键切换只换当前来源，不动另一条通道存的东西
+- `LlmClient.endpoint()`：DeepSeek 直接 `base + /chat/completions`；
+  本地模型走 Ollama 的 OpenAI 兼容端点，base 不带 `/v1` 时自动补
+- `thinking: {type: disabled}` 只对 DeepSeek 传，本地模型不认这个字段
+- Manifest 开 `usesCleartextTraffic`，本地模型的 http 明文才连得上
+- 真机调试本地模型：`adb reverse tcp:11434 tcp:11434`，手机上的 127.0.0.1 才指得到电脑
+
 ## 7. 还没定的事
 
 - **启用定稿提示词**：定稿在 `docs/prompt-draft.md`，按约定先不动生效中的 `core/agent/Prompts.kt`；
@@ -177,8 +191,10 @@ DeepSeek 的 flash / v4-pro 都是**推理模型**，默认先吐 reasoning_cont
 ## 8. 技术栈
 
 Kotlin + Jetpack Compose（Material3），AGP 8.7.3 / Kotlin 2.0.21 / minSdk 26 / compileSdk 35。
-状态层用 `StateFlow` + `ViewModel`，HTTP 用 OkHttp，无第三方 UI 库——像素风是手写的。
+状态层用 `StateFlow` + `ViewModel`，HTTP 用 OkHttp，无第三方 UI 库——图标和视觉都是手写的。
 
-视觉语言：米纸底 `#F4ECD9`、马里奥金 `#F4BD3C`、纯黑 `#080808`、
-深棕墨 `#211D15`、苔绿 `#5C7A54`（完成态）、朱砂 `#B5402A`（圈注）。
-3px 纯黑实边框 + 硬投影 `3px 4px 0`，圆角 3px，等宽字体、字重 900。
+视觉语言（照 Claude App 重做）：暖调深灰底 `#1B1A19` / 面板 `#232220`、
+发丝线 `#3C3A36`、文字 `#EDE9E3`、次级文字 `#9A958D`、
+强调色陶土 `#D97757`（只用于强调和圈注）、苔绿 `#8A9A7B`（完成态）。
+圆角 10–20px，1px 描边分层，不做渐变、不做玻璃拟态。
+图标是 `ui/theme/Icons.kt` 里用 Canvas 画的线性图标（1.8dp 笔画、圆头），不用 emoji、不引图标库。

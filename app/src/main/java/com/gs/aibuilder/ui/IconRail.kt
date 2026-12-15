@@ -15,62 +15,83 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gs.aibuilder.ui.theme.Cream
-import com.gs.aibuilder.ui.theme.Gold
+import com.gs.aibuilder.ui.theme.Accent
+import com.gs.aibuilder.ui.theme.Hair
+import com.gs.aibuilder.ui.theme.IconBox
+import com.gs.aibuilder.ui.theme.IconBubble
+import com.gs.aibuilder.ui.theme.IconSliders
+import com.gs.aibuilder.ui.theme.IconPlus
 import com.gs.aibuilder.ui.theme.Ink
-import com.gs.aibuilder.ui.theme.Moss
+import com.gs.aibuilder.ui.theme.InkDeep
+import com.gs.aibuilder.ui.theme.PanelHi
+import com.gs.aibuilder.ui.theme.Text
 
-/** Claude App 那种最左侧的图标栏：新会话 / 历史 / 设置。 */
+/**
+ * 最左边的图标栏，参照 Claude App：新会话是大白圆，其余是描边图标，底下一个头像圈。
+ */
 @Composable
 fun IconRail(
     connected: Boolean,
     onNew: () -> Unit,
     onSessions: () -> Unit,
+    onSpace: () -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier
-            .width(58.dp)
+            .width(64.dp)
             .fillMaxHeight()
             .background(Ink)
-            .padding(vertical = 8.dp),
+            .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        RailButton("+", Gold, onNew)
-        Spacer(Modifier.size(6.dp))
-        RailButton("≡", Cream, onSessions)
-        Spacer(Modifier.size(6.dp))
-        RailButton("设", Cream, onSettings)
-        Spacer(Modifier.weight(1f))
+        // 新会话：白底黑加号，Claude 里最显眼的那颗
         Box(
             Modifier
-                .size(12.dp)
-                .background(if (connected) Moss else Gold, CircleShape)
-        )
+                .size(44.dp)
+                .background(Color(0xFFF2EFE9), CircleShape)
+                .clickable { onNew() },
+            contentAlignment = Alignment.Center
+        ) {
+            IconPlus(Modifier.size(20.dp), color = InkDeep)
+        }
+        Spacer(Modifier.size(14.dp))
+        RailIcon(content = { IconBubble(Modifier.size(19.dp), color = Text) }, onClick = onSessions)
+        Spacer(Modifier.size(8.dp))
+        RailIcon(content = { IconBox(Modifier.size(19.dp), color = Text) }, onClick = onSpace)
+        Spacer(Modifier.size(8.dp))
+        RailIcon(content = { IconSliders(Modifier.size(19.dp), color = Text) }, onClick = onSettings)
+        Spacer(Modifier.weight(1f))
+        // 头像：陶土色圆圈 + 名字首字
+        Box(
+            Modifier
+                .size(38.dp)
+                .background(Accent, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            androidx.compose.material3.Text(
+                "宫",
+                color = Color(0xFF231512),
+                fontSize = 16.sp
+            )
+        }
     }
 }
 
 @Composable
-private fun RailButton(text: String, color: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+private fun RailIcon(content: @Composable () -> Unit, onClick: () -> Unit) {
     Box(
         Modifier
             .size(38.dp)
-            .background(if (color == Gold) Gold else androidx.compose.ui.graphics.Color(0xFF1A1A1A))
-            .border(3.dp, if (color == Gold) Ink else Cream, RoundedCornerShape(10.dp))
+            .background(PanelHi, RoundedCornerShape(12.dp))
+            .border(1.dp, Hair, RoundedCornerShape(12.dp))
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
-        androidx.compose.material3.Text(
-            text,
-            color = if (color == Gold) Ink else Cream,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Black,
-            fontSize = 17.sp
-        )
+        content()
     }
 }

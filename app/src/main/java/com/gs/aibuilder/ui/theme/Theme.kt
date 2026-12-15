@@ -4,20 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -25,109 +19,122 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val Ink = Color(0xFF080808)
-val Cream = Color(0xFFF4ECD9)
-val CreamHi = Color(0xFFFCF6E6)
-val Sand = Color(0xFFEFE4C8)
-val Gold = Color(0xFFF4BD3C)
-val GoldHi = Color(0xFFFFD36A)
-val Moss = Color(0xFF5C7A54)
-val Brick = Color(0xFFB5402A)
-val Sky = Color(0xFF6FA8C7)
-val Brown = Color(0xFF211D15)
-val Dim = Color(0xFF8A7B5C)
+/**
+ * 视觉基调照 Claude App 走：暖调深灰底 + 1px 发丝线 + 一个陶土色强调色。
+ * 不用渐变、不用玻璃拟态，层次靠留白和细线拉开。
+ */
+val Ink = Color(0xFF1B1A19)
+val InkDeep = Color(0xFF141312)
+val Panel = Color(0xFF232220)
+val PanelHi = Color(0xFF2C2B28)
+val Hair = Color(0xFF3C3A36)
+val Text = Color(0xFFEDE9E3)
+val TextDim = Color(0xFF9A958D)
+val TextFaint = Color(0xFF6E6A64)
+val Accent = Color(0xFFD97757)
+val AccentSoft = Color(0xFF3A2A23)
+val Sage = Color(0xFF8A9A7B)
+val Clay = Color(0xFFB0745C)
 
-private val PixelScheme = lightColorScheme(
-    primary = Gold,
-    onPrimary = Ink,
-    primaryContainer = GoldHi,
-    onPrimaryContainer = Ink,
-    secondary = Moss,
-    onSecondary = CreamHi,
-    background = Cream,
-    onBackground = Brown,
-    surface = CreamHi,
-    onSurface = Brown,
-    surfaceVariant = Sand,
-    onSurfaceVariant = Brown,
-    error = Brick,
-    onError = CreamHi,
-    outline = Ink
+private val ClaudeScheme = darkColorScheme(
+    primary = Accent,
+    onPrimary = InkDeep,
+    primaryContainer = AccentSoft,
+    onPrimaryContainer = Text,
+    secondary = Sage,
+    onSecondary = InkDeep,
+    background = Ink,
+    onBackground = Text,
+    surface = Panel,
+    onSurface = Text,
+    surfaceVariant = PanelHi,
+    onSurfaceVariant = TextDim,
+    error = Clay,
+    onError = InkDeep,
+    outline = Hair
 )
 
-private val PixelType = Typography(
+private val ClaudeType = Typography(
     titleLarge = TextStyle(
-        fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black,
-        fontSize = 18.sp, lineHeight = 22.sp, letterSpacing = 1.sp
+        fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold,
+        fontSize = 19.sp, lineHeight = 25.sp
     ),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black,
-        fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = 0.6.sp
+        fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold,
+        fontSize = 15.sp, lineHeight = 20.sp
+    ),
+    bodyLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal,
+        fontSize = 14.sp, lineHeight = 21.sp
     ),
     bodyMedium = TextStyle(
-        fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium,
+        fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal,
         fontSize = 13.sp, lineHeight = 19.sp
     ),
     bodySmall = TextStyle(
-        fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium,
-        fontSize = 11.sp, lineHeight = 16.sp
+        fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal,
+        fontSize = 11.5.sp, lineHeight = 16.sp
     ),
     labelSmall = TextStyle(
-        fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black,
-        fontSize = 9.sp, lineHeight = 12.sp, letterSpacing = 1.4.sp
+        fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium,
+        fontSize = 10.sp, lineHeight = 13.sp, letterSpacing = 1.1.sp
     )
 )
 
 @Composable
-fun PixelTheme(content: @Composable () -> Unit) {
+fun ClaudeTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = PixelScheme,
-        typography = PixelType,
+        colorScheme = ClaudeScheme,
+        typography = ClaudeType,
         content = content
     )
 }
 
+/**
+ * 面板底：1px 发丝线描边 + 圆角，靠细线而不是阴影分层。
+ */
 @Composable
-fun PixelSurface(
+fun PanelBox(
     modifier: Modifier = Modifier,
-    bg: Color = CreamHi,
-    borderColor: Color = Ink,
-    borderWidth: Dp = 3.dp,
-    shadow: Boolean = true,
-    dashed: Boolean = false,
+    bg: Color = Panel,
+    borderColor: Color = Hair,
+    borderWidth: Dp = 1.dp,
+    radius: Dp = 14.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(
-        modifier.drawBehind {
-            val bw = borderWidth.toPx()
-            val r = 3.dp.toPx()
-            if (shadow) {
-                drawRoundRect(
-                    color = Ink,
-                    topLeft = Offset(3.dp.toPx(), 4.dp.toPx()),
-                    size = Size(size.width, size.height),
-                    cornerRadius = CornerRadius(r)
-                )
-            }
-            drawRoundRect(color = bg, size = size, cornerRadius = CornerRadius(r))
-            drawRoundRect(
-                color = borderColor,
-                size = size,
-                cornerRadius = CornerRadius(r),
-                style = if (dashed) {
-                    Stroke(width = bw, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
-                } else {
-                    Stroke(width = bw)
-                }
-            )
-        }
+        modifier
+            .background(bg, RoundedCornerShape(radius))
+            .border(borderWidth, borderColor, RoundedCornerShape(radius))
     ) {
         content()
     }
 }
 
+/**
+ * 面板外壳：圆角卡片 + 1px 发丝线，Claude 那种「一块块浮起来」的层次。
+ */
 @Composable
-fun Kicker(text: String, color: Color = Dim) {
+fun PanelShell(
+    modifier: Modifier = Modifier,
+    radius: Dp = 16.dp,
+    bg: Color = Panel,
+    borderColor: Color = Hair,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Box(
+        modifier
+            .clip(RoundedCornerShape(radius))
+            .background(bg)
+            .border(1.dp, borderColor, RoundedCornerShape(radius))
+    ) {
+        content()
+    }
+}
+
+/** 小标签：字距拉开、颜色压暗，只做层级提示，不抢眼。 */
+@Composable
+fun Kicker(text: String, color: Color = TextFaint) {
     androidx.compose.material3.Text(
         text = text,
         style = MaterialTheme.typography.labelSmall,

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -24,12 +25,12 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -37,7 +38,13 @@ import com.gs.aibuilder.core.store.StudioState
 import com.gs.aibuilder.core.store.StudioViewModel
 import com.gs.aibuilder.ui.canvas.CanvasPanel
 import com.gs.aibuilder.ui.chat.ChatPanel
-import com.gs.aibuilder.ui.theme.Ink
+import com.gs.aibuilder.ui.theme.Accent
+import com.gs.aibuilder.ui.theme.AccentSoft
+import com.gs.aibuilder.ui.theme.Hair
+import com.gs.aibuilder.ui.theme.InkDeep
+import com.gs.aibuilder.ui.theme.PanelShell
+import com.gs.aibuilder.ui.theme.Panel
+import com.gs.aibuilder.ui.theme.TextDim
 
 enum class StudioTab { CHAT, SPACE }
 
@@ -56,12 +63,16 @@ fun StudioRoot() {
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(Ink)
+            .background(InkDeep)
     ) {
         val wide = maxWidth >= 720.dp
         val landscape = maxWidth > maxHeight
 
-        Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(8.dp)
+        ) {
             Row(Modifier.fillMaxSize()) {
                 IconRail(
                     connected = state.modelConnected,
@@ -71,6 +82,7 @@ fun StudioRoot() {
                         showSessions = false
                     },
                     onSessions = { showSessions = !showSessions },
+                    onSpace = { tab = StudioTab.SPACE },
                     onSettings = { showSettings = true }
                 )
                 if (wide) {
@@ -80,8 +92,9 @@ fun StudioRoot() {
                         onOpen = { vm.openSession(it) },
                         onDelete = { vm.deleteSession(it) },
                         modifier = Modifier
-                            .width(250.dp)
+                            .width(268.dp)
                             .fillMaxHeight()
+                            .padding(end = 8.dp)
                     )
                 }
                 MainArea(
@@ -90,18 +103,19 @@ fun StudioRoot() {
                     tab = tab,
                     onTab = { tab = it },
                     landscape = landscape,
-                    onAskAi = { tab = StudioTab.CHAT }
+                    onAskAi = { tab = StudioTab.CHAT },
+                    onOpenSettings = { showSettings = true }
                 )
             }
 
             if (!wide && showSessions) {
                 Row(Modifier.fillMaxSize()) {
-                    Spacer(Modifier.width(58.dp))
+                    Spacer(Modifier.width(64.dp))
                     Box(
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .background(Color(0xCC080808))
+                            .background(Color(0xCC141312))
                             .clickable { showSessions = false }
                     ) {
                         SessionList(
@@ -113,8 +127,9 @@ fun StudioRoot() {
                             },
                             onDelete = { vm.deleteSession(it) },
                             modifier = Modifier
-                                .width(280.dp)
+                                .width(272.dp)
                                 .fillMaxHeight()
+                                .padding(8.dp)
                         )
                     }
                 }
@@ -125,12 +140,14 @@ fun StudioRoot() {
     if (showSettings) {
         SettingsDialog(
             connected = state.modelConnected,
+            provider = state.provider,
+            apiKey = state.apiKey,
+            baseUrl = state.baseUrl,
+            model = state.model,
+            thinking = state.thinking,
             onDismiss = { showSettings = false },
-            onSave = { key, base, model, thinking ->
-                vm.setApiKey(key)
-                vm.setBaseUrl(base)
-                vm.setModel(model)
-                vm.setThinking(thinking)
+            onSave = { provider, key, base, model, thinking ->
+                vm.applyProvider(provider, key, base, model, thinking)
                 showSettings = false
             }
         )
@@ -144,28 +161,43 @@ private fun MainArea(
     tab: StudioTab,
     onTab: (StudioTab) -> Unit,
     landscape: Boolean,
-    onAskAi: () -> Unit
+    onAskAi: () -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     if (landscape) {
         var ratio by remember { mutableFloatStateOf(0.45f) }
         Row(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxHeight().weight(ratio)) {
-                ChatArea(state, vm, onTab, onAskAi)
+            PanelShell(
+                Modifier
+                    .fillMaxHeight()
+                    .weight(ratio)
+                    .padding(end = 5.dp)
+            ) {
+                ChatArea(state, vm, onTab, onAskAi, onOpenSettings)
             }
             SplitHandle(
                 horizontal = false,
                 onDelta = { delta -> ratio = (ratio + delta * 0.002f).coerceIn(0.25f, 0.75f) }
             )
-            Box(Modifier.fillMaxHeight().weight(1f - ratio)) {
+            PanelShell(
+                Modifier
+                    .fillMaxHeight()
+                    .weight(1f - ratio)
+                    .padding(start = 5.dp)
+            ) {
                 SpaceArea(state, vm, onAskAi)
             }
         }
     } else {
         Column(Modifier.fillMaxSize()) {
             TabBar(tab, onTab)
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            PanelShell(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
                 if (tab == StudioTab.CHAT) {
-                    ChatArea(state, vm, onTab, onAskAi)
+                    ChatArea(state, vm, onTab, onAskAi, onOpenSettings)
                 } else {
                     SpaceArea(state, vm, onAskAi)
                 }
@@ -179,14 +211,18 @@ private fun ChatArea(
     state: StudioState,
     vm: StudioViewModel,
     onTab: (StudioTab) -> Unit,
-    onAskAi: () -> Unit
+    onAskAi: () -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     ChatPanel(
         state = state,
         title = state.sessions.firstOrNull { it.id == state.sessionId }?.title ?: "新的想法",
         modelConnected = state.modelConnected,
+        provider = state.provider,
         onSend = { vm.send(it) },
-        onPick = { id, label -> vm.pick(id, label) }
+        onPick = { id, label -> vm.pick(id, label) },
+        onToggleProvider = { vm.toggleProvider() },
+        onOpenSettings = onOpenSettings
     )
 }
 
@@ -213,12 +249,10 @@ private fun TabBar(tab: StudioTab, onTab: (StudioTab) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .background(Ink)
-            .padding(horizontal = 6.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 8.dp, vertical = 8.dp)
     ) {
         TabButton("聊天", tab == StudioTab.CHAT) { onTab(StudioTab.CHAT) }
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(8.dp))
         TabButton("AI 空间", tab == StudioTab.SPACE) { onTab(StudioTab.SPACE) }
     }
 }
@@ -227,17 +261,23 @@ private fun TabBar(tab: StudioTab, onTab: (StudioTab) -> Unit) {
 private fun TabButton(text: String, active: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .background(if (active) com.gs.aibuilder.ui.theme.Gold else com.gs.aibuilder.ui.theme.Sand)
-            .border(3.dp, com.gs.aibuilder.ui.theme.Ink, androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
+            .background(
+                if (active) AccentSoft else Panel,
+                RoundedCornerShape(10.dp)
+            )
+            .border(
+                1.dp,
+                if (active) Accent else Hair,
+                RoundedCornerShape(10.dp)
+            )
             .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         androidx.compose.material3.Text(
             text,
-            color = Ink,
-            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
-            fontSize = 12.sp
+            color = if (active) Accent else TextDim,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium
         )
     }
 }
@@ -250,7 +290,7 @@ private fun SplitHandle(horizontal: Boolean, onDelta: (Float) -> Unit) {
                 if (horizontal) Modifier.fillMaxWidth().height(10.dp)
                 else Modifier.fillMaxHeight().width(10.dp)
             )
-            .background(Ink)
+            .background(InkDeep)
             .pointerInput(horizontal) {
                 if (horizontal) {
                     detectVerticalDragGestures { change, dragAmount ->

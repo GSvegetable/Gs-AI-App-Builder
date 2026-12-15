@@ -15,18 +15,19 @@ import java.util.concurrent.TimeUnit
 data class ChatTurn(val role: String, val content: String)
 
 /**
- * OpenAI 兼容的 chat completions 客户端（DeepSeek 就是这个协议）。
+ * OpenAI 兼容的 chat completions 客户端（DeepSeek 和 Ollama 都是这个协议）。
  * 只用流式，这样聊天气泡能边出字边长。
  *
  * 注意：DeepSeek 的 flash / v4-pro 都是**推理模型**，默认会先吐 reasoning_content，
  * 思考太长会把 token 预算吃光、正文为空。所以默认关掉思考（thinking disabled），
- * 需要深度思考时可以在设置里打开。
+ * 需要深度思考时可以在设置里打开。thinking 是 DeepSeek 专有字段，本地模型不传。
  */
 class LlmClient(
     private val baseUrl: String,
     private val apiKey: String,
     private val model: String,
-    private val thinking: Boolean = false
+    private val thinking: Boolean = false,
+    private val provider: LlmProvider = LlmProvider.DEEPSEEK
 ) {
 
     private val client = OkHttpClient.Builder()
@@ -34,6 +35,16 @@ class LlmClient(
         .readTimeout(180, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
+
+    /**
+     * Ollama 的 OpenAI 兼容端点挂在 /v1 下；DeepSeek 直接就是 /chat/completions。
+     * 用户在设置里填的地址不带 /v1，这里补上。
+     */
+    private fun endpoint(): String {
+        val base = baseUrl.trimEnd('/')
+        if (!provider.local) return base + "/chat/completions"
+        return if (base.endsWith("/v1")) base + "/chat/completions" else base + "/v1/chat/completions"
+    }
 
     fun stream(system: String, history: List<ChatTurn>): Flow<String> = flow {
         val messages = JSONArray()
@@ -49,12 +60,12 @@ class LlmClient(
             .put("stream", true)
             .put("max_tokens", 4096)
             .put("temperature", 0.8)
-        if (!thinking) {
+        if (!thinking && !provider.local) {
             payload.put("thinking", JSONObject().put("type", "disabled"))
         }
 
         val request = Request.Builder()
-            .url(baseUrl.trimEnd('/') + "/chat/completions")
+            .url(endpoint())
             .header("Authorization", "Bearer " + apiKey)
             .post(payload.toString().toRequestBody("application/json".toMediaType()))
             .build()
