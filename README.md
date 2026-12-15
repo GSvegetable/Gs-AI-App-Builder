@@ -46,6 +46,16 @@ AI 一边追问一边把念头往画布上具象化，人直接在画布上圈�
 
 或者直接用 Android Studio 打开本目录。
 
+Gradle Wrapper 已经指向国内镜像（腾讯云），下载���快；要换回官方源就改 `gradle/wrapper/gradle-wrapper.properties` 里的 `distributionUrl`。
+
+无头环境跑 UI 流程测试并出界面截图：
+
+```bash
+./gradlew :app:testDebugUnitTest
+```
+
+（截图输出到 /workspace/output/，用 Robolectric + NATIVE 图形模式渲染真实界面。）
+
 ## 设计文档
 
 交互模型、数据模型、Agent 协议、未决问题都在 [ARCHITECTURE.md](ARCHITECTURE.md)。
