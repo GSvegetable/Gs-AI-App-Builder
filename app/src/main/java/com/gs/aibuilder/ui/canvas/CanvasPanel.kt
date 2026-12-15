@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -54,14 +55,19 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.gs.aibuilder.core.model.Annotation
 import com.gs.aibuilder.core.model.Block
+import com.gs.aibuilder.core.model.FreehandStroke
 import com.gs.aibuilder.core.model.NormRect
+import com.gs.aibuilder.core.model.ShapeBlock
+import com.gs.aibuilder.core.model.ShapeKind
+import com.gs.aibuilder.core.model.StrokePoint
+import com.gs.aibuilder.core.model.TextBlock
+import com.gs.aibuilder.core.model.Tone
 import com.gs.aibuilder.core.store.StudioState
 import com.gs.aibuilder.ui.theme.Brick
 import com.gs.aibuilder.ui.theme.Cream
 import com.gs.aibuilder.ui.theme.CreamHi
 import com.gs.aibuilder.ui.theme.Dim
 import com.gs.aibuilder.ui.theme.Gold
-import com.gs.aibuilder.ui.theme.GoldHi
 import com.gs.aibuilder.ui.theme.Ink
 import com.gs.aibuilder.ui.theme.Kicker
 import com.gs.aibuilder.ui.theme.Moss
@@ -74,7 +80,16 @@ import kotlin.math.roundToInt
 private const val WORLD_W = 420f
 private const val WORLD_H = 2100f
 
-enum class CanvasMode { PAN, ANNOTATE }
+enum class CanvasMode(val label: String) {
+    SELECT("选择"),
+    PAN("平移"),
+    TEXT("文字"),
+    SHAPE("形状"),
+    NOTE("便签"),
+    PEN("画笔"),
+    RECT("圈选"),
+    AI("问 AI")
+}
 
 private data class PendingMark(
     val blockId: String,
@@ -89,27 +104,31 @@ fun CanvasPanel(
     onClearAnnotation: (String) -> Unit,
     onMoveBlock: (String, Float, Float) -> Unit,
     onArrange: () -> Unit,
+    onAddBlock: (Block) -> Unit,
+    onAddStroke: (FreehandStroke) -> Unit,
+    onAskAi: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
     val pan = remember { mutableStateOf(Offset.Zero) }
     val zoom = remember { mutableFloatStateOf(1f) }
     val pending = remember { mutableStateMapOf<String, Offset>() }
-    var mode by remember { mutableStateOf(CanvasMode.PAN) }
+    var mode by remember { mutableStateOf(CanvasMode.SELECT) }
     var pendingMark by remember { mutableStateOf<PendingMark?>(null) }
+
+    fun toWorld(p: Offset): Offset = Offset(
+        (p.x - pan.value.x) / zoom.floatValue,
+        (p.y - pan.value.y) / zoom.floatValue
+    )
 
     Column(
         modifier
             .fillMaxSize()
             .background(Cream)
     ) {
-        CanvasToolbar(
-            mode = mode,
-            onMode = { mode = it },
+        CanvasTopBar(
             zoom = zoom.floatValue,
-            onZoom = { delta ->
-                zoom.floatValue = (zoom.floatValue + delta).coerceIn(0.4f, 2.4f)
-            },
+            onZoom = { delta -> zoom.floatValue = (zoom.floatValue + delta).coerceIn(0.4f, 2.4f) },
             onArrange = onArrange,
             blockCount = state.blocks.size
         )
@@ -130,11 +149,7 @@ fun CanvasPanel(
                 while (x < size.width) {
                     var y = 0f
                     while (y < size.height) {
-                        drawCircle(
-                            color = Sand,
-                            radius = 2.2f * density.density,
-                            center = Offset(x, y)
-                        )
+                        drawCircle(color = Sand, radius = 2.2f * density.density, center = Offset(x, y))
                         y += gap
                     }
                     x += gap
@@ -144,26 +159,74 @@ fun CanvasPanel(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .pointerInput(state.blocks) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            val worldX = (down.position.x - pan.value.x) / zoom.floatValue
-                            val worldY = (down.position.y - pan.value.y) / zoom.floatValue
-                            val onBlock = state.blocks.any { block ->
-                                worldX >= block.frame.x && worldX <= block.frame.x + block.frame.w &&
-                                    worldY >= block.frame.y && worldY <= block.frame.y + block.frame.h
+                    .pointerInput(mode, state.blocks) {
+                        when (mode) {
+                            CanvasMode.PAN -> {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    val world = toWorld(down.position)
+                                    val onBlock = state.blocks.any { block ->
+                                        world.x >= block.frame.x && world.x <= block.frame.x + block.frame.w &&
+                                            world.y >= block.frame.y && world.y <= block.frame.y + block.frame.h
+                                    }
+                                    if (onBlock) return@awaitEachGesture
+                                    var last = down.position
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                        if (change.changedToUpIgnoreConsumed()) break
+                                        val delta = change.position - last
+                                        last = change.position
+                                        pan.value = pan.value + delta
+                                        change.consume()
+                                    }
+                                }
                             }
-                            if (onBlock) return@awaitEachGesture
-                            var last = down.position
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if (change.changedToUpIgnoreConsumed()) break
-                                val delta = change.position - last
-                                last = change.position
-                                pan.value = pan.value + delta
-                                change.consume()
+                            CanvasMode.TEXT, CanvasMode.NOTE, CanvasMode.SHAPE -> {
+                                detectTapGestures { offset ->
+                                    val w = toWorld(offset)
+                                    val id = "u-" + UUID.randomUUID().toString().take(6)
+                                    val block = when (mode) {
+                                        CanvasMode.TEXT -> TextBlock(
+                                            id = id, label = "文字",
+                                            frame = com.gs.aibuilder.core.model.Frame(w.x, w.y, 300f, 120f),
+                                            body = "双击这里改文字"
+                                        )
+                                        CanvasMode.NOTE -> TextBlock(
+                                            id = id, label = "便签",
+                                            frame = com.gs.aibuilder.core.model.Frame(w.x, w.y, 220f, 140f),
+                                            body = "便签"
+                                        )
+                                        else -> ShapeBlock(
+                                            id = id, label = "形状",
+                                            frame = com.gs.aibuilder.core.model.Frame(w.x, w.y, 160f, 160f),
+                                            kind = ShapeKind.RECT, tone = Tone.GOLD, caption = ""
+                                        )
+                                    }
+                                    onAddBlock(block)
+                                }
                             }
+                            CanvasMode.PEN -> {
+                                var points = ArrayList<Offset>()
+                                detectDragGestures(
+                                    onDragStart = { points = arrayListOf(toWorld(it)) },
+                                    onDrag = { change, _ ->
+                                        points.add(toWorld(change.position))
+                                        change.consume()
+                                    },
+                                    onDragEnd = {
+                                        if (points.size > 1) {
+                                            onAddStroke(
+                                                FreehandStroke(
+                                                    id = "s-" + UUID.randomUUID().toString().take(6),
+                                                    points = points.map { StrokePoint(it.x, it.y) }
+                                                )
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                            else -> Unit
                         }
                     }
             ) {
@@ -177,6 +240,22 @@ fun CanvasPanel(
                         }
                         .size(WORLD_W.dp, WORLD_H.dp)
                 ) {
+                    if (state.strokes.isNotEmpty()) {
+                        Canvas(Modifier.fillMaxSize()) {
+                            state.strokes.forEach { stroke ->
+                                if (stroke.points.size > 1) {
+                                    val path = androidx.compose.ui.graphics.Path()
+                                    path.moveTo(stroke.points[0].x, stroke.points[0].y)
+                                    stroke.points.drop(1).forEach { p -> path.lineTo(p.x, p.y) }
+                                    drawPath(
+                                        path = path,
+                                        color = Brick,
+                                        style = Stroke(width = 4f)
+                                    )
+                                }
+                            }
+                        }
+                    }
                     state.blocks.forEach { block ->
                         BlockItem(
                             block = block,
@@ -184,9 +263,7 @@ fun CanvasPanel(
                             mode = mode,
                             pendingDx = pending[block.id]?.x ?: 0f,
                             pendingDy = pending[block.id]?.y ?: 0f,
-                            onDrag = { dx, dy ->
-                                pending[block.id] = Offset(dx, dy)
-                            },
+                            onDrag = { dx, dy -> pending[block.id] = Offset(dx, dy) },
                             onDragEnd = { dx, dy ->
                                 pending.remove(block.id)
                                 onMoveBlock(block.id, dx, dy)
@@ -198,16 +275,19 @@ fun CanvasPanel(
                     }
                 }
 
-                if (state.blocks.isEmpty()) {
+                if (state.blocks.isEmpty() && state.strokes.isEmpty()) {
                     EmptyCanvasHint()
                 }
 
-                if (mode == CanvasMode.ANNOTATE && state.blocks.isNotEmpty()) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                     androidx.compose.material3.Text(
-                        "圈选模式：在图上拖一个框，圈出想改的地方",
+                        mode.label + modeHint(mode),
                         modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(12.dp)
                             .background(Ink)
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         color = Gold,
@@ -218,6 +298,15 @@ fun CanvasPanel(
                 }
             }
         }
+
+        ToolBar(
+            mode = mode,
+            onSelect = { mode = it },
+            onAskAi = {
+                mode = CanvasMode.AI
+                onAskAi()
+            }
+        )
     }
 
     pendingMark?.let { mark ->
@@ -236,6 +325,104 @@ fun CanvasPanel(
                 )
                 pendingMark = null
             }
+        )
+    }
+}
+
+private fun modeHint(mode: CanvasMode): String = when (mode) {
+    CanvasMode.SELECT -> "：拖动块可以挪位置"
+    CanvasMode.PAN -> "：拖动空白处平移画布"
+    CanvasMode.TEXT -> "：点一下放一个文字块"
+    CanvasMode.SHAPE -> "：点一下放一个形状"
+    CanvasMode.NOTE -> "：点一下贴一张便签"
+    CanvasMode.PEN -> "：按住拖动自由画"
+    CanvasMode.RECT -> "：在块上拖一个框，圈出想改的地方"
+    CanvasMode.AI -> "：问 AI"
+}
+
+@Composable
+private fun CanvasTopBar(
+    zoom: Float,
+    onZoom: (Float) -> Unit,
+    onArrange: () -> Unit,
+    blockCount: Int
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Ink)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(14.dp)
+                .background(Gold)
+                .border(2.dp, Cream, RoundedCornerShape(1.dp))
+        )
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            androidx.compose.material3.Text(
+                "AI 空间",
+                color = Cream,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Black,
+                fontSize = 13.sp,
+                letterSpacing = 1.sp
+            )
+            Kicker("CANVAS · AI 的通道", color = Dim)
+        }
+        ToolChip(text = "整理", onClick = onArrange)
+        Spacer(Modifier.width(6.dp))
+        ToolChip(text = "-", onClick = { onZoom(-0.15f) })
+        ToolChip(text = "+", onClick = { onZoom(0.15f) })
+        Spacer(Modifier.width(6.dp))
+        Kicker("×" + ((zoom * 100).roundToInt()) + "%  " + blockCount + " 块", color = Dim)
+    }
+}
+
+@Composable
+private fun ToolBar(
+    mode: CanvasMode,
+    onSelect: (CanvasMode) -> Unit,
+    onAskAi: () -> Unit
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Ink)
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ToolChip(text = "选", active = mode == CanvasMode.SELECT, onClick = { onSelect(CanvasMode.SELECT) })
+        ToolChip(text = "移", active = mode == CanvasMode.PAN, onClick = { onSelect(CanvasMode.PAN) })
+        ToolChip(text = "字", active = mode == CanvasMode.TEXT, onClick = { onSelect(CanvasMode.TEXT) })
+        ToolChip(text = "形", active = mode == CanvasMode.SHAPE, onClick = { onSelect(CanvasMode.SHAPE) })
+        ToolChip(text = "签", active = mode == CanvasMode.NOTE, onClick = { onSelect(CanvasMode.NOTE) })
+        ToolChip(text = "笔", active = mode == CanvasMode.PEN, onClick = { onSelect(CanvasMode.PEN) })
+        ToolChip(text = "圈", active = mode == CanvasMode.RECT, onClick = { onSelect(CanvasMode.RECT) })
+        Spacer(Modifier.width(4.dp))
+        ToolChip(text = "AI", active = mode == CanvasMode.AI, onClick = onAskAi)
+    }
+}
+
+@Composable
+private fun ToolChip(text: String, active: Boolean = false, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(36.dp)
+            .background(if (active) Gold else Sand)
+            .border(3.dp, if (active) Ink else Cream, RoundedCornerShape(3.dp))
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        androidx.compose.material3.Text(
+            text,
+            color = Ink,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Black,
+            fontSize = 13.sp
         )
     }
 }
@@ -281,33 +468,20 @@ private fun BlockItem(
                     color = Brick,
                     topLeft = rect.topLeft,
                     size = rect.size,
-                    style = Stroke(
-                        width = 4f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f))
-                    )
+                    style = Stroke(width = 4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f)))
                 )
-                drawRect(
-                    color = Brick.copy(alpha = 0.12f),
-                    topLeft = rect.topLeft,
-                    size = rect.size
-                )
+                drawRect(color = Brick.copy(alpha = 0.12f), topLeft = rect.topLeft, size = rect.size)
             }
         }
 
-        if (mode == CanvasMode.ANNOTATE) {
+        if (mode == CanvasMode.RECT) {
             Box(
                 Modifier
                     .fillMaxSize()
                     .pointerInput(block.id) {
                         detectDragGestures(
-                            onDragStart = {
-                                dragStart = it
-                                dragNow = it
-                            },
-                            onDrag = { change, _ ->
-                                dragNow = change.position
-                                change.consume()
-                            },
+                            onDragStart = { dragStart = it; dragNow = it },
+                            onDrag = { change, _ -> dragNow = change.position; change.consume() },
                             onDragEnd = {
                                 val s = dragStart
                                 val e = dragNow
@@ -335,32 +509,20 @@ private fun BlockItem(
                         drawRect(
                             color = Brick,
                             topLeft = Offset(minOf(s.x, e.x), minOf(s.y, e.y)),
-                            size = Size(
-                                abs(e.x - s.x),
-                                abs(e.y - s.y)
-                            ),
-                            style = Stroke(
-                                width = 4f,
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f))
-                            )
+                            size = Size(abs(e.x - s.x), abs(e.y - s.y)),
+                            style = Stroke(width = 4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f)))
                         )
                     }
                 }
             }
-        } else {
+        } else if (mode == CanvasMode.SELECT) {
             Box(
                 Modifier
                     .fillMaxSize()
                     .pointerInput(block.id) {
                         detectDragGestures(
-                            onDragStart = {
-                                dragStart = it
-                                dragNow = it
-                            },
-                            onDrag = { change, _ ->
-                                dragNow = change.position
-                                change.consume()
-                            },
+                            onDragStart = { dragStart = it; dragNow = it },
+                            onDrag = { change, _ -> dragNow = change.position; change.consume() },
                             onDragEnd = {
                                 val s = dragStart
                                 val e = dragNow
@@ -374,78 +536,6 @@ private fun BlockItem(
                     }
             )
         }
-    }
-}
-
-@Composable
-private fun CanvasToolbar(
-    mode: CanvasMode,
-    onMode: (CanvasMode) -> Unit,
-    zoom: Float,
-    onZoom: (Float) -> Unit,
-    onArrange: () -> Unit,
-    blockCount: Int
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(Ink)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            Modifier
-                .size(14.dp)
-                .background(Gold)
-                .border(2.dp, Cream, RoundedCornerShape(1.dp))
-        )
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.weight(1f)) {
-            androidx.compose.material3.Text(
-                "AI 画布",
-                color = Cream,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Black,
-                fontSize = 13.sp,
-                letterSpacing = 1.sp
-            )
-            Kicker("CANVAS · 右栏是 AI 的通道", color = Dim)
-        }
-        ToolButton(
-            text = if (mode == CanvasMode.PAN) "平移" else "圈选",
-            active = mode == CanvasMode.ANNOTATE,
-            onClick = {
-                onMode(if (mode == CanvasMode.PAN) CanvasMode.ANNOTATE else CanvasMode.PAN)
-            }
-        )
-        Spacer(Modifier.width(6.dp))
-        ToolButton(text = "整理", onClick = onArrange)
-        Spacer(Modifier.width(6.dp))
-        ToolButton(text = "-", onClick = { onZoom(-0.15f) })
-        ToolButton(text = "+", onClick = { onZoom(0.15f) })
-        Spacer(Modifier.width(6.dp))
-        Kicker("×" + ((zoom * 100).roundToInt()) + "%  " + blockCount + " 块", color = Dim)
-    }
-}
-
-@Composable
-private fun ToolButton(text: String, active: Boolean = false, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .heightIn(min = 28.dp)
-            .background(if (active) Gold else Sand)
-            .border(3.dp, if (active) Ink else Cream, RoundedCornerShape(3.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        androidx.compose.material3.Text(
-            text,
-            color = Ink,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Black,
-            fontSize = 11.sp
-        )
     }
 }
 

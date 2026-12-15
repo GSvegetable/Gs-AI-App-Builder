@@ -27,6 +27,12 @@ enum class Tone { GOLD, SKY, MOSS, INK, CREAM, CLAY }
 
 enum class SketchKind { POWER_STRIP, MOOD_GRID, ABSTRACT }
 
+enum class ShapeKind { RECT, CIRCLE, TRIANGLE }
+
+data class StrokePoint(val x: Float, val y: Float)
+
+data class FreehandStroke(val id: String, val points: List<StrokePoint>)
+
 sealed interface Block {
     val id: String
     val label: String
@@ -73,6 +79,15 @@ data class BulletsBlock(
     val items: List<String>
 ) : Block
 
+data class ShapeBlock(
+    override val id: String,
+    override val label: String,
+    override val frame: Frame,
+    val kind: ShapeKind,
+    val tone: Tone,
+    val caption: String = ""
+) : Block
+
 data class NormRect(
     val left: Float,
     val top: Float,
@@ -87,4 +102,21 @@ data class Annotation(
     val rect: NormRect,
     val note: String,
     val time: Long = System.currentTimeMillis()
+)
+
+data class Session(
+    val id: String,
+    val title: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val messages: List<Message>,
+    val blocks: List<Block>,
+    val annotations: List<Annotation>
+)
+
+data class SessionSummary(
+    val id: String,
+    val title: String,
+    val updatedAt: Long,
+    val messageCount: Int
 )

@@ -4,8 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -20,6 +20,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.Duration
 
@@ -41,14 +42,12 @@ class StudioFlowTest {
         val view = rule.activity.window.decorView
         val w = view.width
         val h = view.height
-        println("SHOT " + name + " size=" + w + "x" + h)
         if (w <= 0 || h <= 0) return
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        view.draw(canvas)
+        view.draw(Canvas(bitmap))
         val out = File("/workspace/output")
         out.mkdirs()
-        val stream = java.io.ByteArrayOutputStream()
+        val stream = ByteArrayOutputStream()
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
         File(out, name).writeBytes(stream.toByteArray())
         println("SAVED " + name)
@@ -79,5 +78,13 @@ class StudioFlowTest {
         rule.onNodeWithText("书桌 / 办公桌上").performClick()
         settle(3000)
         shot("04-third-turn.png")
+
+        rule.onNodeWithText("AI 空间").performClick()
+        settle(1200)
+        shot("05-ai-space.png")
+
+        rule.onNodeWithText("圈").performClick()
+        settle(600)
+        shot("06-annotate-mode.png")
     }
 }

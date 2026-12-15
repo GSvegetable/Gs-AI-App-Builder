@@ -34,5 +34,6 @@ data class AgentTurn(
 )
 
 interface IdeationAgent {
-    suspend fun handle(request: AgentRequest): AgentTurn
+    /** onDelta 用来把模型输出实时吐给界面（流式）。 */
+    suspend fun handle(request: AgentRequest, onDelta: (String) -> Unit = {}): AgentTurn
 }

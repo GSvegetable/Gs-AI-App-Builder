@@ -55,6 +55,8 @@ import com.gs.aibuilder.ui.theme.Sand
 @Composable
 fun ChatPanel(
     state: StudioState,
+    title: String = "新的想法",
+    modelConnected: Boolean = false,
     onSend: (String) -> Unit,
     onPick: (String, String) -> Unit,
     modifier: Modifier = Modifier
@@ -65,7 +67,7 @@ fun ChatPanel(
             .fillMaxSize()
             .background(Cream)
     ) {
-        ChatHeader(state)
+        ChatHeader(state, title, modelConnected)
         LazyColumn(
             Modifier
                 .weight(1f)
@@ -74,6 +76,9 @@ fun ChatPanel(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            if (!modelConnected) {
+                item { ModelBanner() }
+            }
             if (state.messages.isEmpty()) {
                 item { StarterHint() }
             }
@@ -98,7 +103,7 @@ fun ChatPanel(
 }
 
 @Composable
-private fun ChatHeader(state: StudioState) {
+private fun ChatHeader(state: StudioState, title: String, modelConnected: Boolean) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -115,14 +120,14 @@ private fun ChatHeader(state: StudioState) {
         Spacer(Modifier.width(8.dp))
         Column {
             androidx.compose.material3.Text(
-                "灵感工作台",
+                title,
                 color = Cream,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Black,
                 fontSize = 15.sp,
                 letterSpacing = 1.sp
             )
-            Kicker("CHAT · 左栏是人的通道", color = Dim)
+            Kicker(if (modelConnected) "CHAT · 已接模型" else "CHAT · 未接模型", color = if (modelConnected) Moss else Dim)
         }
     }
 }
@@ -372,5 +377,22 @@ private fun InputBar(
                 fontWeight = FontWeight.Black
             )
         }
+    }
+}
+
+@Composable
+private fun ModelBanner() {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Brick)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        androidx.compose.material3.Text(
+            "还没接模型 · 现在是本地假 AI",
+            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+            color = CreamHi
+        )
     }
 }

@@ -32,6 +32,8 @@ import com.gs.aibuilder.core.model.BulletsBlock
 import com.gs.aibuilder.core.model.ImageBlock
 import com.gs.aibuilder.core.model.PaletteBlock
 import com.gs.aibuilder.core.model.SketchBlock
+import com.gs.aibuilder.core.model.ShapeBlock
+import com.gs.aibuilder.core.model.ShapeKind
 import com.gs.aibuilder.core.model.SketchKind
 import com.gs.aibuilder.core.model.TextBlock
 import com.gs.aibuilder.core.model.Tone
@@ -77,6 +79,7 @@ fun BlockCard(block: Block) {
                 is PaletteBlock -> PaletteBody(block.colors, block.caption)
                 is ImageBlock -> ImageBody(block.tone, block.caption, block.hint)
                 is SketchBlock -> SketchBody(block.kind, block.variant, block.caption)
+                is ShapeBlock -> ShapeBody(block.kind, block.tone)
             }
         }
     }
@@ -280,4 +283,44 @@ private fun ColumnScope.SketchBody(kind: SketchKind, variant: Int, caption: Stri
         style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
         color = Dim
     )
+}
+
+@Composable
+private fun ColumnScope.ShapeBody(kind: ShapeKind, tone: Tone) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .weight(1f)
+            .background(Sand)
+            .border(3.dp, Ink, RoundedCornerShape(2.dp))
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val color = toneColor(tone)
+            val w = size.width
+            val h = size.height
+            when (kind) {
+                ShapeKind.RECT -> drawRect(
+                    color = color,
+                    topLeft = Offset(w * 0.18f, h * 0.18f),
+                    size = Size(w * 0.64f, h * 0.64f),
+                    style = Stroke(width = 8f)
+                )
+                ShapeKind.CIRCLE -> drawCircle(
+                    color = color,
+                    radius = minOf(w, h) * 0.32f,
+                    center = Offset(w * 0.5f, h * 0.5f),
+                    style = Stroke(width = 8f)
+                )
+                ShapeKind.TRIANGLE -> {
+                    val path = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(w * 0.5f, h * 0.16f)
+                        lineTo(w * 0.84f, h * 0.82f)
+                        lineTo(w * 0.16f, h * 0.82f)
+                        close()
+                    }
+                    drawPath(path, color = color, style = Stroke(width = 8f))
+                }
+            }
+        }
+    }
 }

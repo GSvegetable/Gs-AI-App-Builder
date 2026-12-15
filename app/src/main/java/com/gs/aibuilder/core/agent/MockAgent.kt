@@ -24,7 +24,7 @@ class MockAgent : IdeationAgent {
     private var concept: String = "这个想法"
     private val picks: MutableList<String> = mutableListOf()
 
-    override suspend fun handle(request: AgentRequest): AgentTurn {
+    override suspend fun handle(request: AgentRequest, onDelta: (String) -> Unit): AgentTurn {
         return when (val input = request.input) {
             is UserInput.Annotated -> onAnnotated(input.annotation, request)
             is UserInput.ChoicePicked -> onPicked(input.labels)
