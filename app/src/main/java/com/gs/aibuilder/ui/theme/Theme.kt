@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -93,6 +94,7 @@ fun PixelSurface(
     borderColor: Color = Ink,
     borderWidth: Dp = 3.dp,
     shadow: Boolean = true,
+    dashed: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(
@@ -112,7 +114,11 @@ fun PixelSurface(
                 color = borderColor,
                 size = size,
                 cornerRadius = CornerRadius(r),
-                style = Stroke(width = bw)
+                style = if (dashed) {
+                    Stroke(width = bw, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+                } else {
+                    Stroke(width = bw)
+                }
             )
         }
     ) {

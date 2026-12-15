@@ -47,7 +47,8 @@ class SessionStore(context: Context) {
                 updatedAt = obj.optLong("updatedAt"),
                 messages = messagesFrom(obj.optJSONArray("messages")),
                 blocks = blocksFrom(obj.optJSONArray("blocks")),
-                annotations = annotationsFrom(obj.optJSONArray("annotations"))
+                annotations = annotationsFrom(obj.optJSONArray("annotations")),
+                spec = specFrom(obj.optJSONArray("spec"))
             )
         }.getOrNull()
     }
@@ -61,6 +62,7 @@ class SessionStore(context: Context) {
             .put("messages", messagesTo(session.messages))
             .put("blocks", blocksTo(session.blocks))
             .put("annotations", annotationsTo(session.annotations))
+            .put("spec", specTo(session.spec))
         File(dir, session.id + ".json").writeText(obj.toString())
     }
 
@@ -130,6 +132,39 @@ class SessionStore(context: Context) {
         val arr = JSONArray()
         list.forEach { arr.put(ModelJson.annotationToJson(it)) }
         return arr
+    }
+
+    private fun specTo(list: List<com.gs.aibuilder.core.model.SpecItem>): JSONArray {
+        val arr = JSONArray()
+        list.forEach { item ->
+            arr.put(
+                JSONObject()
+                    .put("id", item.id)
+                    .put("text", item.text)
+                    .put("status", item.status.name)
+                    .put("blockId", item.blockId ?: "")
+            )
+        }
+        return arr
+    }
+
+    private fun specFrom(array: JSONArray?): List<com.gs.aibuilder.core.model.SpecItem> {
+        if (array == null) return emptyList()
+        val out = ArrayList<com.gs.aibuilder.core.model.SpecItem>()
+        for (i in 0 until array.length()) {
+            val o = array.optJSONObject(i) ?: continue
+            out.add(
+                com.gs.aibuilder.core.model.SpecItem(
+                    id = o.optString("id"),
+                    text = o.optString("text"),
+                    status = runCatching {
+                        com.gs.aibuilder.core.model.SpecStatus.valueOf(o.optString("status"))
+                    }.getOrDefault(com.gs.aibuilder.core.model.SpecStatus.PENDING),
+                    blockId = o.optString("blockId").ifBlank { null }
+                )
+            )
+        }
+        return out
     }
 
     private fun annotationsFrom(array: JSONArray?): List<Annotation> {

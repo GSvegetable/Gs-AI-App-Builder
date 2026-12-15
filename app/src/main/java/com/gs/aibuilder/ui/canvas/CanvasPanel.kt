@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
@@ -59,6 +61,7 @@ import com.gs.aibuilder.core.model.FreehandStroke
 import com.gs.aibuilder.core.model.NormRect
 import com.gs.aibuilder.core.model.ShapeBlock
 import com.gs.aibuilder.core.model.ShapeKind
+import com.gs.aibuilder.core.model.SpecStatus
 import com.gs.aibuilder.core.model.StrokePoint
 import com.gs.aibuilder.core.model.TextBlock
 import com.gs.aibuilder.core.model.Tone
@@ -132,6 +135,10 @@ fun CanvasPanel(
             onArrange = onArrange,
             blockCount = state.blocks.size
         )
+
+        if (state.spec.isNotEmpty()) {
+            SpecStrip(state.spec)
+        }
 
         if (state.annotations.isNotEmpty()) {
             AnnotationStrip(state.annotations, onClearAnnotation)
@@ -260,6 +267,8 @@ fun CanvasPanel(
                         BlockItem(
                             block = block,
                             annotations = state.annotations.filter { it.blockId == block.id },
+                            status = state.spec.firstOrNull { it.blockId == block.id }?.status
+                                ?: SpecStatus.FIXED,
                             mode = mode,
                             pendingDx = pending[block.id]?.x ?: 0f,
                             pendingDy = pending[block.id]?.y ?: 0f,
@@ -431,6 +440,7 @@ private fun ToolChip(text: String, active: Boolean = false, onClick: () -> Unit)
 private fun BlockItem(
     block: Block,
     annotations: List<Annotation>,
+    status: SpecStatus,
     mode: CanvasMode,
     pendingDx: Float,
     pendingDy: Float,
@@ -452,7 +462,7 @@ private fun BlockItem(
             }
             .size(block.frame.w.dp, block.frame.h.dp)
     ) {
-        BlockCard(block)
+        BlockCard(block, status)
 
         Canvas(Modifier.fillMaxSize()) {
             annotations.forEach { annotation ->
@@ -535,6 +545,53 @@ private fun BlockItem(
                         )
                     }
             )
+        }
+    }
+}
+
+@Composable
+private fun SpecStrip(spec: List<com.gs.aibuilder.core.model.SpecItem>) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Ink)
+            .padding(horizontal = 6.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Kicker("条目", color = Gold)
+        Spacer(Modifier.width(6.dp))
+        Row(
+            Modifier
+                .weight(1f)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            spec.forEach { item ->
+                val bg = when (item.status) {
+                    com.gs.aibuilder.core.model.SpecStatus.FIXED -> Gold
+                    com.gs.aibuilder.core.model.SpecStatus.PENDING -> Sand
+                    com.gs.aibuilder.core.model.SpecStatus.REJECTED -> Color(0xFF8A7B5C)
+                }
+                Box(
+                    Modifier
+                        .background(bg)
+                        .border(
+                            3.dp,
+                            if (item.status == com.gs.aibuilder.core.model.SpecStatus.PENDING) Dim else Ink,
+                            RoundedCornerShape(3.dp)
+                        )
+                        .padding(horizontal = 6.dp, vertical = 3.dp)
+                ) {
+                    androidx.compose.material3.Text(
+                        item.text,
+                        color = if (item.status == com.gs.aibuilder.core.model.SpecStatus.REJECTED) Cream else Ink,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 10.sp,
+                        maxLines = 1
+                    )
+                }
+            }
         }
     }
 }

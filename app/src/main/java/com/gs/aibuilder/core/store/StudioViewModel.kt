@@ -22,6 +22,10 @@ import com.gs.aibuilder.core.model.Message
 import com.gs.aibuilder.core.model.Role
 import com.gs.aibuilder.core.model.Session
 import com.gs.aibuilder.core.model.SessionSummary
+import com.gs.aibuilder.core.model.SpecDelta
+import com.gs.aibuilder.core.model.SpecItem
+import com.gs.aibuilder.core.model.SpecStatus
+import com.gs.aibuilder.core.model.TextBlock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +39,7 @@ data class StudioState(
     val blocks: List<Block> = emptyList(),
     val annotations: List<Annotation> = emptyList(),
     val strokes: List<FreehandStroke> = emptyList(),
+    val spec: List<SpecItem> = emptyList(),
     val thinking: Boolean = false,
     val modelConnected: Boolean = false,
     val sessions: List<SessionSummary> = emptyList(),
@@ -91,6 +96,7 @@ class StudioViewModel(
             messages = session.messages,
             blocks = session.blocks,
             annotations = session.annotations,
+            spec = session.spec,
             modelConnected = settings.configured,
             sessions = store.list(),
             sessionId = session.id
@@ -208,12 +214,16 @@ class StudioViewModel(
                     error = null
                 )
             }
+            val userReplies = snapshot.messages.count { it.role == Role.USER }
+            val extraSystem = if (userReplies == SUMMARY_ROUND) "\n\n" + CLOSING_SENTENCE else ""
             val request = AgentRequest(
                 conversation = snapshot.messages,
                 blocks = snapshot.blocks,
                 annotations = snapshot.annotations,
                 input = input,
-                density = density
+                density = density,
+                spec = snapshot.spec,
+                extraSystem = extraSystem
             )
             val agent = currentAgent()
             var raw = ""
@@ -247,7 +257,8 @@ class StudioViewModel(
                 return@launch
             }
             val replacedIds = turn.replacedBlocks.map { it.id }.toSet()
-            val blocks = _state.value.blocks.filterNot { it.id in replacedIds } + turn.replacedBlocks + turn.newBlocks
+            val merged = _state.value.blocks.filterNot { it.id in replacedIds } + turn.replacedBlocks + turn.newBlocks
+            val (spec, blocks) = mergeSpec(turn.specDeltas, merged)
             _state.update { st ->
                 st.copy(
                     messages = st.messages.map { m ->
@@ -263,12 +274,52 @@ class StudioViewModel(
                         }
                     },
                     blocks = blocks,
+                    spec = spec,
                     thinking = false
                 )
             }
             persist()
         }
     }
+
+    /**
+     * 合并模型给的条目增量：模型只报新增和状态变化，这里并进存量。
+     * 带 blockId 的更新那个块的状态；没带 blockId 的新建一个待定节点。
+     */
+    private fun mergeSpec(
+        deltas: List<SpecDelta>,
+        blocks: List<Block>
+    ): Pair<List<SpecItem>, List<Block>> {
+        if (deltas.isEmpty()) return _state.value.spec to blocks
+        val items = _state.value.spec.toMutableList()
+        var workingBlocks = blocks
+        deltas.forEach { delta ->
+            val bid = delta.blockId
+            if (bid != null) {
+                val index = items.indexOfFirst { it.blockId == bid }
+                if (index >= 0) {
+                    items[index] = items[index].copy(text = delta.text, status = delta.status)
+                } else {
+                    items.add(SpecItem(id = bid, text = delta.text, status = delta.status, blockId = bid))
+                }
+            } else {
+                val newId = "spec-" + UUID.randomUUID().toString().take(6)
+                val pendingBlock = TextBlock(
+                    id = newId,
+                    label = "待定",
+                    frame = Frame(24f, 24f + workingBlocks.size * 150f, 300f, 110f),
+                    body = delta.text
+                )
+                workingBlocks = workingBlocks + pendingBlock
+                items.add(SpecItem(id = newId, text = delta.text, status = delta.status, blockId = newId))
+            }
+        }
+        return items to workingBlocks
+    }
+
+    /** 白板上某个块的条目状态：没有条目就是已定。 */
+    fun statusOf(blockId: String): SpecStatus =
+        _state.value.spec.firstOrNull { it.blockId == blockId }?.status ?: SpecStatus.FIXED
 
     private fun persist() {
         val s = _state.value
@@ -283,13 +334,20 @@ class StudioViewModel(
                 updatedAt = now,
                 messages = s.messages,
                 blocks = s.blocks,
-                annotations = s.annotations
+                annotations = s.annotations,
+                spec = s.spec
             )
         )
         _state.update { it.copy(sessions = store.list()) }
     }
 
     companion object {
+        /** 只数用户的回复；到这一轮就出摘要，用户继续说就接着聊。 */
+        const val SUMMARY_ROUND = 6
+
+        const val CLOSING_SENTENCE =
+            "这是最后一轮。不再提问，给一页想法摘要：结论，由我的哪几条回答推出，接下来要查什么。"
+
         fun factory(context: Context): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = context.applicationContext

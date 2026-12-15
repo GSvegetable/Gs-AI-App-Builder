@@ -25,6 +25,18 @@ class MockAgent : IdeationAgent {
     private val picks: MutableList<String> = mutableListOf()
 
     override suspend fun handle(request: AgentRequest, onDelta: (String) -> Unit): AgentTurn {
+        // 代码追加了收口句 -> 这一轮不出问题，直接给想法摘要
+        if (request.extraSystem.isNotBlank()) {
+            val known = picks.joinToString("、").ifBlank { "你最初说的那句话" }
+            return AgentTurn(
+                text = "这是最后一轮。不再提问，一页想法摘要：" +
+                    "\n结论：" + concept + "，方向是" + (picks.getOrNull(0) ?: "还没定") + "。" +
+                    "\n由这几点推出：" + known + "。" +
+                    "\n接下来要查的：尺寸与安全标准、摆放场景、预算。",
+                choices = emptyList(),
+                canvasNote = "收口：出了一页想法摘要"
+            )
+        }
         return when (val input = request.input) {
             is UserInput.Annotated -> onAnnotated(input.annotation, request)
             is UserInput.ChoicePicked -> onPicked(input.labels)

@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
@@ -32,6 +33,7 @@ import com.gs.aibuilder.core.model.BulletsBlock
 import com.gs.aibuilder.core.model.ImageBlock
 import com.gs.aibuilder.core.model.PaletteBlock
 import com.gs.aibuilder.core.model.SketchBlock
+import com.gs.aibuilder.core.model.SpecStatus
 import com.gs.aibuilder.core.model.ShapeBlock
 import com.gs.aibuilder.core.model.ShapeKind
 import com.gs.aibuilder.core.model.SketchKind
@@ -59,18 +61,44 @@ fun toneColor(tone: Tone): Color = when (tone) {
 }
 
 @Composable
-fun BlockCard(block: Block) {
-    PixelSurface(Modifier.fillMaxSize(), bg = CreamHi) {
+fun BlockCard(block: Block, status: SpecStatus = SpecStatus.FIXED) {
+    val bg = when (status) {
+        SpecStatus.FIXED -> CreamHi
+        SpecStatus.PENDING -> Cream
+        SpecStatus.REJECTED -> Color(0xFFC9BFA4)
+    }
+    val border = when (status) {
+        SpecStatus.FIXED -> Ink
+        SpecStatus.PENDING -> Dim
+        SpecStatus.REJECTED -> Color(0xFF8A7B5C)
+    }
+    val tag = when (status) {
+        SpecStatus.FIXED -> null
+        SpecStatus.PENDING -> "待定"
+        SpecStatus.REJECTED -> "已否决"
+    }
+    val density = LocalDensity.current.density
+    PixelSurface(
+        Modifier.fillMaxSize(),
+        bg = bg,
+        borderColor = border,
+        shadow = status == SpecStatus.FIXED,
+        dashed = status != SpecStatus.FIXED
+    ) {
         Column(Modifier.fillMaxSize().padding(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
                         .size(10.dp)
-                        .background(Gold)
+                        .background(if (status == SpecStatus.REJECTED) Dim else Gold)
                         .border(2.dp, Ink, RoundedCornerShape(1.dp))
                 )
                 Spacer(Modifier.width(6.dp))
                 Kicker(block.label, color = Brown2)
+                if (tag != null) {
+                    Spacer(Modifier.width(6.dp))
+                    Kicker(tag, color = if (status == SpecStatus.PENDING) Dim else Brick)
+                }
             }
             Spacer(Modifier.height(8.dp))
             when (block) {
@@ -80,6 +108,21 @@ fun BlockCard(block: Block) {
                 is ImageBlock -> ImageBody(block.tone, block.caption, block.hint)
                 is SketchBlock -> SketchBody(block.kind, block.variant, block.caption)
                 is ShapeBlock -> ShapeBody(block.kind, block.tone)
+            }
+        }
+        if (status == SpecStatus.REJECTED) {
+            Canvas(Modifier.fillMaxSize()) {
+                val step = 18f * density
+                var x = -size.height
+                while (x < size.width + size.height) {
+                    drawLine(
+                        color = Color(0x55211D15),
+                        start = Offset(x, size.height),
+                        end = Offset(x + size.height, 0f),
+                        strokeWidth = 4f
+                    )
+                    x += step
+                }
             }
         }
     }

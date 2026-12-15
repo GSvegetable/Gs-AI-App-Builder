@@ -111,7 +111,8 @@ data class Session(
     val updatedAt: Long,
     val messages: List<Message>,
     val blocks: List<Block>,
-    val annotations: List<Annotation>
+    val annotations: List<Annotation>,
+    val spec: List<SpecItem> = emptyList()
 )
 
 data class SessionSummary(
