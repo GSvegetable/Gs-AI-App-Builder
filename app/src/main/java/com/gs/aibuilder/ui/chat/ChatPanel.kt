@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -40,6 +41,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -53,15 +56,15 @@ import com.gs.aibuilder.core.model.Choice
 import com.gs.aibuilder.core.model.Message
 import com.gs.aibuilder.core.model.Role
 import com.gs.aibuilder.core.store.StudioState
+import com.gs.aibuilder.ui.LineIconButton
 import com.gs.aibuilder.ui.theme.Accent
+import com.gs.aibuilder.ui.theme.AccentGlow
 import com.gs.aibuilder.ui.theme.AccentSoft
 import com.gs.aibuilder.ui.theme.Clay
 import com.gs.aibuilder.ui.theme.Hair
 import com.gs.aibuilder.ui.theme.IconArrowUp
-import com.gs.aibuilder.ui.theme.IconBurst
 import com.gs.aibuilder.ui.theme.IconSliders
 import com.gs.aibuilder.ui.theme.InkDeep
-import com.gs.aibuilder.ui.theme.Kicker
 import com.gs.aibuilder.ui.theme.Panel
 import com.gs.aibuilder.ui.theme.PanelHi
 import com.gs.aibuilder.ui.theme.Sage
@@ -69,19 +72,17 @@ import com.gs.aibuilder.ui.theme.Text
 import com.gs.aibuilder.ui.theme.TextDim
 import com.gs.aibuilder.ui.theme.TextFaint
 
-/** 空态里给一点开头的话，点一下就发出去，免得面对空白输入框发呆。 */
-private val Starters = listOf(
-    "我想设计一个插排，但没什么好想法",
-    "想做一个只给自己用的小工具",
-    "想把阳台改得更好用"
-)
-
+/**
+ * 对话面板：进去就是一片留白加一个输入框。
+ * 没有标题、没有状态小字、没有示例按钮——想不出开头就自己开口，
+ * 说错了再删。空着比教一遍更省事。
+ */
 @Composable
 fun ChatPanel(
     state: StudioState,
-    title: String = "新的想法",
     modelConnected: Boolean = false,
     provider: LlmProvider = LlmProvider.DEEPSEEK,
+    focusRequest: Int = 0,
     onSend: (String) -> Unit,
     onPick: (String, String) -> Unit,
     onToggleProvider: () -> Unit,
@@ -90,6 +91,14 @@ fun ChatPanel(
 ) {
     var input by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+    val focusRequester = remember { FocusRequester() }
+
+    // AI 空间里点「问 AI」，把焦点送到输入框
+    LaunchedEffect(focusRequest) {
+        if (focusRequest > 0) {
+            runCatching { focusRequester.requestFocus() }
+        }
+    }
 
     // 新消息 / 切会话 / 开始思考时，滚到最后一项。
     // 不跟着流式文字滚：否则用户往上翻着看时会被一直拽回去。
@@ -108,22 +117,18 @@ fun ChatPanel(
             .fillMaxSize()
             .background(Panel)
     ) {
-        ChatHeader(title, modelConnected, provider)
-        Hairline()
         LazyColumn(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .testTag("chat-list"),
             state = listState,
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+            // 顶部留出浮动按钮的位置，别让消息顶到「历史」那个图标下面
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 52.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (!modelConnected) {
                 item { ModelBanner(onOpenSettings) }
-            }
-            if (state.messages.isEmpty()) {
-                item { EmptyState(onStarter = onSend) }
             }
             items(state.messages, key = { it.id }) { message ->
                 MessageRow(message = message, onPick = onPick)
@@ -135,6 +140,7 @@ fun ChatPanel(
         InputBar(
             value = input,
             provider = provider,
+            focusRequester = focusRequester,
             onValueChange = { input = it },
             onSend = {
                 if (input.isNotBlank()) {
@@ -149,106 +155,13 @@ fun ChatPanel(
 }
 
 @Composable
-private fun Hairline() {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(Hair)
-    )
-}
-
-@Composable
-private fun ChatHeader(
-    title: String,
-    modelConnected: Boolean,
-    provider: LlmProvider
-) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(Panel)
-            .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 11.dp)
-    ) {
-        M3Text(
-            title,
-            style = MaterialTheme.typography.titleMedium,
-            color = Text,
-            maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-        )
-        Spacer(Modifier.height(2.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(5.dp)
-                    .background(if (modelConnected) Sage else TextFaint, CircleShape)
-            )
-            Spacer(Modifier.width(6.dp))
-            Kicker(
-                if (modelConnected) "已接模型 · " + provider.label else "还没接模型",
-                color = if (modelConnected) Sage else TextFaint
-            )
-        }
-    }
-}
-
-/** 空态：星芒 + 一句话 + 三个可以直接点的开头。 */
-@Composable
-private fun EmptyState(onStarter: (String) -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 44.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        IconBurst(Modifier.size(30.dp), color = Accent)
-        Spacer(Modifier.height(14.dp))
-        M3Text(
-            "把模糊的念头说出来",
-            style = MaterialTheme.typography.titleLarge,
-            color = Text
-        )
-        Spacer(Modifier.height(6.dp))
-        M3Text(
-            "AI 会一边追问，一边把想到的东西摆进 AI 空间",
-            style = MaterialTheme.typography.bodySmall,
-            color = TextFaint
-        )
-        Spacer(Modifier.height(28.dp))
-        Kicker("试试这样开头")
-        Spacer(Modifier.height(10.dp))
-        Column(
-            Modifier.widthIn(max = 420.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Starters.forEach { text ->
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .border(1.dp, Hair, RoundedCornerShape(12.dp))
-                        .clickable { onStarter(text) }
-                        .padding(horizontal = 14.dp, vertical = 11.dp)
-                ) {
-                    M3Text(
-                        text,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextDim
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun MessageRow(message: Message, onPick: (String, String) -> Unit) {
     if (message.role == Role.USER) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             Box(
                 Modifier
                     .widthIn(max = 480.dp)
-                    // 右下角收小一点，像 Claude 的气泡
+                    // 右下角收小一点
                     .background(PanelHi, RoundedCornerShape(18.dp, 18.dp, 6.dp, 18.dp))
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
@@ -277,7 +190,7 @@ private fun MessageRow(message: Message, onPick: (String, String) -> Unit) {
                     Box(
                         Modifier
                             .size(6.dp)
-                            .background(Accent, CircleShape)
+                            .background(AccentGlow, CircleShape)
                     )
                     Spacer(Modifier.width(7.dp))
                     M3Text(
@@ -330,7 +243,7 @@ private fun ChoiceRow(
             M3Text(
                 choice.label,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (picked) Accent else Text
+                color = if (picked) AccentGlow else Text
             )
             if (choice.detail != null) {
                 M3Text(
@@ -344,7 +257,7 @@ private fun ChoiceRow(
             M3Text(
                 "已选",
                 style = MaterialTheme.typography.bodySmall,
-                color = Accent
+                color = AccentGlow
             )
         }
     }
@@ -367,7 +280,7 @@ private fun ThinkingRow() {
             Modifier
                 .size(7.dp)
                 .alpha(pulse)
-                .background(Accent, CircleShape)
+                .background(AccentGlow, CircleShape)
         )
         Spacer(Modifier.width(8.dp))
         M3Text(
@@ -382,6 +295,7 @@ private fun ThinkingRow() {
 private fun InputBar(
     value: String,
     provider: LlmProvider,
+    focusRequester: FocusRequester,
     onValueChange: (String) -> Unit,
     onSend: () -> Unit,
     onToggleProvider: () -> Unit,
@@ -389,6 +303,8 @@ private fun InputBar(
 ) {
     var focused by remember { mutableStateOf(false) }
     val canSend = value.isNotBlank()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val wide = maxWidth >= 240.dp
     Column(
         Modifier
             .fillMaxWidth()
@@ -431,56 +347,60 @@ private fun InputBar(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRequester(focusRequester)
                         .onFocusChanged { focused = it.isFocused }
                         .testTag("chat-input"),
-                    cursorBrush = SolidColor(Accent)
+                    cursorBrush = SolidColor(AccentGlow)
                 )
             }
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(30.dp)
-                        .background(Panel, CircleShape)
-                        .border(1.dp, Hair, CircleShape)
-                        .clickable { onOpenSettings() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    IconSliders(Modifier.size(14.dp), color = TextDim)
-                }
+                LineIconButton(
+                    icon = { c -> IconSliders(Modifier.size(14.dp), color = c) },
+                    onClick = onOpenSettings,
+                    size = 30.dp,
+                    tint = TextDim,
+                    activeTint = AccentGlow,
+                    background = Panel,
+                    borderColor = Hair,
+                    shape = CircleShape,
+                    tag = "open-settings"
+                )
                 Spacer(Modifier.width(8.dp))
-                // 模型胶囊：点一下在 DeepSeek / 本地模型之间切
-                Box(
-                    Modifier
-                        .background(Panel, RoundedCornerShape(14.dp))
-                        .border(1.dp, Hair, RoundedCornerShape(14.dp))
-                        .clickable { onToggleProvider() }
-                        .padding(horizontal = 11.dp, vertical = 5.dp)
-                ) {
-                    M3Text(
-                        provider.label,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextDim
-                    )
+                // 模型胶囊：点一下在 DeepSeek / 本地模型之间切。
+                // 面板太窄就收起来，设置里还能换。
+                if (wide) {
+                    Box(
+                        Modifier
+                            .background(Panel, RoundedCornerShape(14.dp))
+                            .border(1.dp, Hair, RoundedCornerShape(14.dp))
+                            .clickable { onToggleProvider() }
+                            .padding(horizontal = 11.dp, vertical = 5.dp)
+                    ) {
+                        M3Text(
+                            provider.label,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextDim
+                        )
+                    }
                 }
                 Spacer(Modifier.weight(1f))
-                // 没内容时发送键熄灭，有内容才亮成陶土色
-                Box(
-                    Modifier
-                        .size(32.dp)
-                        .background(if (canSend) Accent else Panel, CircleShape)
-                        .border(1.dp, if (canSend) Accent else Hair, CircleShape)
-                        .clickable(enabled = canSend) { onSend() }
-                        .testTag("chat-send"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    IconArrowUp(
-                        Modifier.size(16.dp),
-                        color = if (canSend) InkDeep else TextFaint
-                    )
-                }
+                // 没内容时发送键熄灭，有内容才亮
+                LineIconButton(
+                    icon = { c -> IconArrowUp(Modifier.size(16.dp), color = c) },
+                    onClick = onSend,
+                    enabled = canSend,
+                    size = 32.dp,
+                    tint = TextFaint,
+                    activeTint = InkDeep,
+                    background = if (canSend) Accent else Panel,
+                    borderColor = if (canSend) Accent else Hair,
+                    shape = CircleShape,
+                    tag = "chat-send"
+                )
             }
         }
+    }
     }
 }
 
@@ -504,7 +424,7 @@ private fun ModelBanner(onOpenSettings: () -> Unit) {
         M3Text(
             "去连接 ›",
             style = MaterialTheme.typography.bodySmall,
-            color = Accent
+            color = AccentGlow
         )
     }
 }

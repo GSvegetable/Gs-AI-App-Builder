@@ -9,7 +9,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.gs.aibuilder.ui.StudioRoot
-import com.gs.aibuilder.ui.theme.ClaudeTheme
+import com.gs.aibuilder.ui.theme.StudioTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,7 +22,7 @@ import java.io.File
 import java.time.Duration
 
 /**
- * 宽屏（平板）布局：图标栏 + 历史对话列 + 聊天 + AI 空间，同屏四栏。
+ * 宽屏（平板）：左右两块并排（对话 + AI 空间），中间一条可拖的分隔。
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -54,7 +54,7 @@ class TabletLayoutTest {
     @Test
     fun wideLayout() {
         rule.setContent {
-            ClaudeTheme {
+            StudioTheme {
                 StudioRoot()
             }
         }
@@ -65,5 +65,9 @@ class TabletLayoutTest {
         rule.onNodeWithTag("chat-send").performClick()
         settle(3000)
         shot("11-tablet-reply.png")
+
+        rule.onNodeWithTag("open-history").performClick()
+        settle(600)
+        shot("12-tablet-drawer.png")
     }
 }

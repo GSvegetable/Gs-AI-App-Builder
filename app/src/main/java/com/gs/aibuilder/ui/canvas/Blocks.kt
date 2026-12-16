@@ -53,18 +53,18 @@ import com.gs.aibuilder.ui.theme.TextFaint
 
 /** 内容块的色板，深色底上调低饱和，避免抢掉文字。 */
 fun toneColor(tone: Tone): Color = when (tone) {
-    Tone.GOLD -> Color(0xFFC9A46A)
+    Tone.GOLD -> Color(0xFF9E9C93)
     Tone.SKY -> Color(0xFF7C9BB0)
-    Tone.MOSS -> Color(0xFF8A9A7B)
-    Tone.INK -> Color(0xFF4A4845)
-    Tone.CREAM -> Color(0xFFD8D2C6)
-    Tone.CLAY -> Color(0xFFB0745C)
+    Tone.MOSS -> Color(0xFF7E9A8C)
+    Tone.INK -> Color(0xFF474C55)
+    Tone.CREAM -> Color(0xFFD2D7DE)
+    Tone.CLAY -> Color(0xFF8E7273)
 }
 
 /** 模型给的色值可能写坏（少个 #、位数不对）。解析失败就退回中性灰，别让整屏崩掉。 */
 private fun safeColor(hex: String): Color =
     runCatching { Color(android.graphics.Color.parseColor(hex.trim())) }
-        .getOrDefault(Color(0xFF7E7A72))
+        .getOrDefault(Color(0xFF78808C))
 
 /**
  * 内容块卡片。三态：
@@ -76,13 +76,13 @@ private fun safeColor(hex: String): Color =
 fun BlockCard(block: Block, status: SpecStatus = SpecStatus.FIXED) {
     val bg = when (status) {
         SpecStatus.FIXED -> PanelHi
-        SpecStatus.PENDING -> Color(0xFF262523)
-        SpecStatus.REJECTED -> Color(0xFF1E1D1C)
+        SpecStatus.PENDING -> Color(0xFF232833)
+        SpecStatus.REJECTED -> Color(0xFF1A1E26)
     }
     val border = when (status) {
         SpecStatus.FIXED -> Hair
         SpecStatus.PENDING -> Color.Transparent
-        SpecStatus.REJECTED -> Color(0xFF4A4744)
+        SpecStatus.REJECTED -> Color(0xFF454C58)
     }
     val tag = when (status) {
         SpecStatus.FIXED -> null
@@ -145,8 +145,8 @@ fun BlockCard(block: Block, status: SpecStatus = SpecStatus.FIXED) {
                 var x = -size.height
                 while (x < size.width + size.height) {
                     drawLine(
-                        // 之前这个颜色在深色底上几乎看不见，换成暖白的淡斜纹
-                        color = Color(0x1FEDE9E3),
+                        // 淡斜纹用冷白，深色底上能看见又不抢眼
+                        color = Color(0x1FE6EAF1),
                         start = Offset(x, size.height),
                         end = Offset(x + size.height, 0f),
                         strokeWidth = 3f
@@ -260,7 +260,7 @@ private fun ColumnScope.SketchBody(kind: SketchKind, variant: Int, caption: Stri
         Modifier
             .fillMaxWidth()
             .weight(1f)
-            .background(Color(0xFF262523), RoundedCornerShape(8.dp))
+            .background(Color(0xFF232833), RoundedCornerShape(8.dp))
             .border(1.dp, Hair, RoundedCornerShape(8.dp))
     ) {
         Canvas(Modifier.fillMaxSize()) {
@@ -313,12 +313,12 @@ private fun ColumnScope.SketchBody(kind: SketchKind, variant: Int, caption: Stri
                 SketchKind.MOOD_GRID -> {
                     val cell = w / 3.4f
                     val tones = listOf(
-                        Color(0xFFC9A46A),
+                        Color(0xFF9E9C93),
                         Color(0xFF7C9BB0),
                         Sage,
                         Clay,
-                        Color(0xFF7E7A72),
-                        Color(0xFF4A4845)
+                        Color(0xFF78808C),
+                        Color(0xFF474C55)
                     )
                     tones.forEachIndexed { index, c ->
                         val r = index / 3
@@ -362,7 +362,7 @@ private fun ColumnScope.ShapeBody(kind: ShapeKind, tone: Tone) {
         Modifier
             .fillMaxWidth()
             .weight(1f)
-            .background(Color(0xFF262523), RoundedCornerShape(8.dp))
+            .background(Color(0xFF232833), RoundedCornerShape(8.dp))
             .border(1.dp, Hair, RoundedCornerShape(8.dp))
     ) {
         Canvas(Modifier.fillMaxSize()) {

@@ -38,8 +38,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gs.aibuilder.core.model.SessionSummary
 import com.gs.aibuilder.ui.theme.Accent
+import com.gs.aibuilder.ui.theme.AccentGlow
 import com.gs.aibuilder.ui.theme.Hair
+import com.gs.aibuilder.ui.theme.IconClose
 import com.gs.aibuilder.ui.theme.IconSearch
+import com.gs.aibuilder.ui.theme.IconTrash
 import com.gs.aibuilder.ui.theme.Panel
 import com.gs.aibuilder.ui.theme.PanelHi
 import com.gs.aibuilder.ui.theme.Text
@@ -47,10 +50,8 @@ import com.gs.aibuilder.ui.theme.TextDim
 import com.gs.aibuilder.ui.theme.TextFaint
 
 /**
- * 历史对话列表，参照 Claude App 左列：标题 + 搜索框 + 一行标题 + 右侧时间。
- *
- * - 整块先裁圆角再上底色，选中行不会戳出圆角
- * - 当前对话右侧是删除键，其余对话右侧是相对时间（触屏上没有 hover，不让 × 常驻满屏）
+ * 历史对话列表。整块内容交给抽屉去框，这里只管内容：
+ * 一行标题、搜索框、每条对话一行（右侧是时间，当前这条是删除键）。
  */
 @Composable
 fun SessionList(
@@ -64,13 +65,7 @@ fun SessionList(
     val filtered = remember(sessions, query) {
         if (query.isBlank()) sessions else sessions.filter { it.title.contains(query, true) }
     }
-    val shape = RoundedCornerShape(16.dp)
-    Column(
-        modifier
-            .clip(shape)
-            .background(Panel)
-            .border(1.dp, Hair, shape)
-    ) {
+    Column(modifier) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -126,15 +121,12 @@ fun SessionList(
                 )
             }
             if (query.isNotEmpty()) {
-                Box(
-                    Modifier
-                        .size(22.dp)
-                        .clip(RoundedCornerShape(7.dp))
-                        .clickable { query = "" },
-                    contentAlignment = Alignment.Center
-                ) {
-                    M3Text("×", color = TextDim, fontSize = 14.sp)
-                }
+                LineIconButton(
+                    icon = { c -> IconClose(Modifier.size(12.dp), color = c) },
+                    onClick = { query = "" },
+                    size = 22.dp,
+                    tint = TextFaint
+                )
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -182,15 +174,13 @@ fun SessionList(
                         overflow = TextOverflow.Ellipsis
                     )
                     if (active) {
-                        Box(
-                            Modifier
-                                .size(26.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { onDelete(item.id) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            M3Text("×", color = TextDim, fontSize = 14.sp)
-                        }
+                        LineIconButton(
+                            icon = { c -> IconTrash(Modifier.size(13.dp), color = c) },
+                            onClick = { onDelete(item.id) },
+                            size = 26.dp,
+                            tint = TextFaint,
+                            activeTint = AccentGlow
+                        )
                     } else {
                         M3Text(
                             relativeTime(item.updatedAt),

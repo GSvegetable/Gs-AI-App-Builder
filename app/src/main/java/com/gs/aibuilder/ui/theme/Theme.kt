@@ -20,27 +20,39 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * 视觉基调照 Claude App 走：暖调深灰底 + 1px 发丝线 + 一个陶土色强调色。
- * 不用渐变、不用玻璃拟态，层次靠留白和细线拉开。
+ * 视觉基调：冷调深蓝。
+ *
+ * - 底色是接近黑的冷灰，面板比底色亮一档，层次靠 1px 发丝线和留白拉开；
+ * - 强调色是低饱和的深靛蓝（Accent），负责填充和选中态；
+ * - 暗底上需要「看得见」的地方用冷光蓝（AccentGlow）描边，不用高饱和亮蓝；
+ * - 不做渐变、不做玻璃拟态、不堆彩色徽章，一个屏幕只有一个强调色。
  */
-val Ink = Color(0xFF1B1A19)
-val InkDeep = Color(0xFF141312)
-val Panel = Color(0xFF232220)
-val PanelHi = Color(0xFF2C2B28)
-val Hair = Color(0xFF3C3A36)
-val Text = Color(0xFFEDE9E3)
-val TextDim = Color(0xFF9A958D)
-val TextFaint = Color(0xFF6E6A64)
-val Accent = Color(0xFFD97757)
-val AccentSoft = Color(0xFF3A2A23)
-val Sage = Color(0xFF8A9A7B)
-val Clay = Color(0xFFB0745C)
+val Ink = Color(0xFF14181F)
+val InkDeep = Color(0xFF0C0F14)
+val Panel = Color(0xFF181D25)
+val PanelHi = Color(0xFF222833)
+val Hair = Color(0xFF2C3441)
+val Text = Color(0xFFE6EAF1)
+val TextDim = Color(0xFF98A1AE)
+val TextFaint = Color(0xFF6A7382)
+val Accent = Color(0xFF3C5A96)
+val AccentSoft = Color(0xFF1B2439)
+val AccentGlow = Color(0xFF87A9DD)
+val Sage = Color(0xFF6E9B8C)
+val Clay = Color(0xFFA15C66)
 
-private val ClaudeScheme = darkColorScheme(
+/** AI 空间底色：比对话区更暗更冷，像一块摊开的桌布。 */
+val CanvasBase = Color(0xFF0E1219)
+val CanvasGlow = Color(0xFF151D2B)
+
+/** 点阵网格的一颗点。 */
+val Dot = Color(0xFF2B3442)
+
+private val StudioScheme = darkColorScheme(
     primary = Accent,
-    onPrimary = InkDeep,
+    onPrimary = Color(0xFFEAF0FA),
     primaryContainer = AccentSoft,
-    onPrimaryContainer = Text,
+    onPrimaryContainer = AccentGlow,
     secondary = Sage,
     onSecondary = InkDeep,
     background = Ink,
@@ -54,7 +66,7 @@ private val ClaudeScheme = darkColorScheme(
     outline = Hair
 )
 
-private val ClaudeType = Typography(
+private val StudioType = Typography(
     titleLarge = TextStyle(
         fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold,
         fontSize = 19.sp, lineHeight = 25.sp
@@ -82,10 +94,10 @@ private val ClaudeType = Typography(
 )
 
 @Composable
-fun ClaudeTheme(content: @Composable () -> Unit) {
+fun StudioTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = ClaudeScheme,
-        typography = ClaudeType,
+        colorScheme = StudioScheme,
+        typography = StudioType,
         content = content
     )
 }
@@ -112,7 +124,7 @@ fun PanelBox(
 }
 
 /**
- * 面板外壳：圆角卡片 + 1px 发丝线，Claude 那种「一块块浮起来」的层次。
+ * 面板外壳：圆角卡片 + 1px 发丝线，一块块浮起来的层次。
  */
 @Composable
 fun PanelShell(

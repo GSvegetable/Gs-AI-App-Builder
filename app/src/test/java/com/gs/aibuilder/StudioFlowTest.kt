@@ -12,7 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import com.gs.aibuilder.ui.StudioRoot
-import com.gs.aibuilder.ui.theme.ClaudeTheme
+import com.gs.aibuilder.ui.theme.StudioTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,6 +24,9 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.Duration
 
+/**
+ * 窄屏：左右两块并排（对话 + AI 空间），历史收在抽屉里。
+ */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [33], qualifiers = "w411dp-h891dp-xhdpi")
@@ -56,7 +59,7 @@ class StudioFlowTest {
     @Test
     fun ideaFlow() {
         rule.setContent {
-            ClaudeTheme {
+            StudioTheme {
                 StudioRoot()
             }
         }
@@ -79,12 +82,15 @@ class StudioFlowTest {
         settle(3000)
         shot("04-third-turn.png")
 
-        rule.onNodeWithText("AI 空间").performClick()
-        settle(1200)
+        // AI 空间一直在右边，不用切页签
         shot("05-ai-space.png")
 
-        rule.onNodeWithText("圈").performClick()
+        rule.onNodeWithTag("tool-rect").performClick()
         settle(600)
         shot("06-annotate-mode.png")
+
+        rule.onNodeWithTag("open-history").performClick()
+        settle(600)
+        shot("07-history-drawer.png")
     }
 }

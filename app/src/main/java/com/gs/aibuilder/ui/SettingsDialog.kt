@@ -39,6 +39,7 @@ import com.gs.aibuilder.core.llm.LlmSettings
 import com.gs.aibuilder.ui.theme.Accent
 import com.gs.aibuilder.ui.theme.AccentSoft
 import com.gs.aibuilder.ui.theme.Hair
+import com.gs.aibuilder.ui.theme.IconCheck
 import com.gs.aibuilder.ui.theme.InkDeep
 import com.gs.aibuilder.ui.theme.Kicker
 import com.gs.aibuilder.ui.theme.Panel
@@ -54,7 +55,7 @@ import com.gs.aibuilder.ui.theme.TextFaint
  *
  * - API Key 默认遮住，右侧可以点「显示」
  * - 内容可滚动：横屏或小屏、弹出键盘时，保存按钮不会被挤出屏幕
- * - 输入框聚焦时描边变陶土色
+ * - 输入框聚焦时描边变冷光蓝
  */
 @Composable
 fun SettingsDialog(
@@ -166,12 +167,7 @@ fun SettingsDialog(
                             contentAlignment = Alignment.Center
                         ) {
                             if (deepThink) {
-                                androidx.compose.material3.Text(
-                                    "✓",
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 10.sp,
-                                    color = InkDeep
-                                )
+                                IconCheck(Modifier.size(11.dp), color = InkDeep, stroke = 2.dp)
                             }
                         }
                         Spacer(Modifier.size(9.dp))
