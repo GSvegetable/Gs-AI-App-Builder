@@ -3,8 +3,10 @@ package com.gs.aibuilder.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -17,6 +19,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -27,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -94,7 +100,7 @@ fun StudioRoot() {
                         modifier = Modifier
                             .width(268.dp)
                             .fillMaxHeight()
-                            .padding(end = 8.dp)
+                            .padding(end = 12.dp)
                     )
                 }
                 MainArea(
@@ -166,26 +172,30 @@ private fun MainArea(
 ) {
     if (landscape) {
         var ratio by remember { mutableFloatStateOf(0.45f) }
-        Row(Modifier.fillMaxSize()) {
-            PanelShell(
-                Modifier
-                    .fillMaxHeight()
-                    .weight(ratio)
-                    .padding(end = 5.dp)
-            ) {
-                ChatArea(state, vm, onTab, onAskAi, onOpenSettings)
-            }
-            SplitHandle(
-                horizontal = false,
-                onDelta = { delta -> ratio = (ratio + delta * 0.002f).coerceIn(0.25f, 0.75f) }
-            )
-            PanelShell(
-                Modifier
-                    .fillMaxHeight()
-                    .weight(1f - ratio)
-                    .padding(start = 5.dp)
-            ) {
-                SpaceArea(state, vm, onAskAi)
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val availableWidthPx = with(LocalDensity.current) { (maxWidth - 12.dp).toPx() }
+            Row(Modifier.fillMaxSize()) {
+                PanelShell(
+                    Modifier
+                        .fillMaxHeight()
+                        .weight(ratio)
+                ) {
+                    ChatArea(state, vm, onTab, onAskAi, onOpenSettings)
+                }
+                SplitHandle(
+                    onDelta = { deltaPx ->
+                        if (availableWidthPx > 0f) {
+                            ratio = (ratio + deltaPx / availableWidthPx).coerceIn(0.25f, 0.75f)
+                        }
+                    }
+                )
+                PanelShell(
+                    Modifier
+                        .fillMaxHeight()
+                        .weight(1f - ratio)
+                ) {
+                    SpaceArea(state, vm, onAskAi)
+                }
             }
         }
     } else {
@@ -283,26 +293,55 @@ private fun TabButton(text: String, active: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SplitHandle(horizontal: Boolean, onDelta: (Float) -> Unit) {
+private fun SplitHandle(onDelta: (Float) -> Unit) {
+    var dragging by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (dragging) 1.22f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "splitHandleScale"
+    )
+
     Box(
         Modifier
-            .then(
-                if (horizontal) Modifier.fillMaxWidth().height(10.dp)
-                else Modifier.fillMaxHeight().width(10.dp)
-            )
-            .background(InkDeep)
-            .pointerInput(horizontal) {
-                if (horizontal) {
-                    detectVerticalDragGestures { change, dragAmount ->
-                        change.consume()
-                        onDelta(dragAmount)
-                    }
-                } else {
-                    detectHorizontalDragGestures { change, dragAmount ->
-                        change.consume()
-                        onDelta(dragAmount)
+            .fillMaxHeight()
+            .width(12.dp)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    dragging = true
+                    try {
+                        val dragStart = awaitHorizontalTouchSlopOrCancellation(down.id) { change, overSlop ->
+                            change.consume()
+                            onDelta(overSlop)
+                        }
+                        if (dragStart != null) {
+                            horizontalDrag(dragStart.id) { change ->
+                                val delta = change.position.x - change.previousPosition.x
+                                if (delta != 0f) {
+                                    onDelta(delta)
+                                    change.consume()
+                                }
+                            }
+                        }
+                    } finally {
+                        dragging = false
                     }
                 }
-            }
-    )
+            },
+        contentAlignment = androidx.compose.ui.Alignment.Center
+    ) {
+        Box(
+            Modifier
+                .width(2.dp)
+                .height(34.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .background(
+                    if (dragging) Accent else Hair,
+                    RoundedCornerShape(50)
+                )
+        )
+    }
 }
