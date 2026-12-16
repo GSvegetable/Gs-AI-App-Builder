@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * 视觉基调照 Claude App 走：暖调深灰底 + 1px 发丝线 + 一个陶土色强调色。
+ * 视觉基调：暖调深灰底 + 1px 发丝线 + 沉静的深蓝强调色。
  * 不用渐变、不用玻璃拟态，层次靠留白和细线拉开。
  */
 val Ink = Color(0xFF1B1A19)
@@ -31,9 +31,9 @@ val Hair = Color(0xFF3C3A36)
 val Text = Color(0xFFEDE9E3)
 val TextDim = Color(0xFF9A958D)
 val TextFaint = Color(0xFF6E6A64)
-val Accent = Color(0xFFD97757)
-val AccentSoft = Color(0xFF3A2A23)
-val Sage = Color(0xFF8A9A7B)
+val Accent = Color(0xFF7896C8)
+val AccentSoft = Color(0xFF26364F)
+val Sage = Color(0xFF8EA6C8)
 val Clay = Color(0xFFB0745C)
 
 private val ClaudeScheme = darkColorScheme(
