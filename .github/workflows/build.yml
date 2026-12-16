@@ -24,18 +24,23 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew assembleDebug
 
-      - name: Find all APK files
+      - name: Find all APK files on runner
         id: find_apk
         shell: bash
         run: |
+          set -euo pipefail
           APK_LIST="$RUNNER_TEMP/apk-paths.txt"
-          find "$GITHUB_WORKSPACE" -type f -name '*.apk' -print | tee "$APK_LIST"
+
+          # Search the entire runner: this project writes Gradle outputs to
+          # /opt/dev/gs-build/app, outside GITHUB_WORKSPACE.
+          find / -type f -name '*.apk' -print 2>/dev/null | sort -u | tee "$APK_LIST"
 
           if [ ! -s "$APK_LIST" ]; then
-            echo "ERROR: No APK files found!"
+            echo "ERROR: No APK files found anywhere on the runner!"
             exit 1
           fi
 
+          echo "Found $(wc -l < "$APK_LIST") APK file(s)."
           {
             echo "apk_paths<<EOF"
             cat "$APK_LIST"
