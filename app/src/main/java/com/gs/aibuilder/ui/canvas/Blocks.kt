@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -42,7 +43,6 @@ import com.gs.aibuilder.ui.theme.Accent
 import com.gs.aibuilder.ui.theme.Clay
 import com.gs.aibuilder.ui.theme.Hair
 import com.gs.aibuilder.ui.theme.Ink
-import com.gs.aibuilder.ui.theme.InkDeep
 import com.gs.aibuilder.ui.theme.Kicker
 import com.gs.aibuilder.ui.theme.Panel
 import com.gs.aibuilder.ui.theme.PanelHi
@@ -61,6 +61,17 @@ fun toneColor(tone: Tone): Color = when (tone) {
     Tone.CLAY -> Color(0xFFB0745C)
 }
 
+/** 模型给的色值可能写坏（少个 #、位数不对）。解析失败就退回中性灰，别让整屏崩掉。 */
+private fun safeColor(hex: String): Color =
+    runCatching { Color(android.graphics.Color.parseColor(hex.trim())) }
+        .getOrDefault(Color(0xFF7E7A72))
+
+/**
+ * 内容块卡片。三态：
+ * - 已定：实心 + 发丝线
+ * - 待定：虚线灰描边（架构文档里写的「虚线灰节点」，之前其实画的是实线）
+ * - 已否决：枯萎底色 + 斜纹
+ */
 @Composable
 fun BlockCard(block: Block, status: SpecStatus = SpecStatus.FIXED) {
     val bg = when (status) {
@@ -70,7 +81,7 @@ fun BlockCard(block: Block, status: SpecStatus = SpecStatus.FIXED) {
     }
     val border = when (status) {
         SpecStatus.FIXED -> Hair
-        SpecStatus.PENDING -> TextFaint
+        SpecStatus.PENDING -> Color.Transparent
         SpecStatus.REJECTED -> Color(0xFF4A4744)
     }
     val tag = when (status) {
@@ -116,13 +127,26 @@ fun BlockCard(block: Block, status: SpecStatus = SpecStatus.FIXED) {
                 is ShapeBlock -> ShapeBody(block.kind, block.tone)
             }
         }
+        if (status == SpecStatus.PENDING) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawRoundRect(
+                    color = TextFaint,
+                    cornerRadius = CornerRadius(12f * density, 12f * density),
+                    style = Stroke(
+                        width = 1.5f * density,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f * density, 6f * density))
+                    )
+                )
+            }
+        }
         if (status == SpecStatus.REJECTED) {
             Canvas(Modifier.fillMaxSize()) {
                 val step = 16f * density
                 var x = -size.height
                 while (x < size.width + size.height) {
                     drawLine(
-                        color = Color(0x33211D15),
+                        // 之前这个颜色在深色底上几乎看不见，换成暖白的淡斜纹
+                        color = Color(0x1FEDE9E3),
                         start = Offset(x, size.height),
                         end = Offset(x + size.height, 0f),
                         strokeWidth = 3f
@@ -174,7 +198,7 @@ private fun PaletteBody(colors: List<String>, caption: String) {
                 Modifier
                     .padding(end = 6.dp)
                     .size(30.dp)
-                    .background(Color(android.graphics.Color.parseColor(hex)), RoundedCornerShape(6.dp))
+                    .background(safeColor(hex), RoundedCornerShape(6.dp))
                     .border(1.dp, Hair, RoundedCornerShape(6.dp))
             )
         }
