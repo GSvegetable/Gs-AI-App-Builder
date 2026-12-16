@@ -3,7 +3,10 @@ package com.gs.aibuilder.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -293,7 +296,7 @@ private fun TabButton(text: String, active: Boolean, onClick: () -> Unit) {
 private fun SplitHandle(onDelta: (Float) -> Unit) {
     var dragging by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (dragging) 1.45f else 1f,
+        targetValue = if (dragging) 1.22f else 1f,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "splitHandleScale"
     )
@@ -303,15 +306,27 @@ private fun SplitHandle(onDelta: (Float) -> Unit) {
             .fillMaxHeight()
             .width(12.dp)
             .pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onDragStart = { dragging = true },
-                    onDragEnd = { dragging = false },
-                    onDragCancel = { dragging = false },
-                    onHorizontalDrag = { change, dragAmount ->
-                        change.consume()
-                        onDelta(dragAmount)
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    dragging = true
+                    try {
+                        val dragStart = awaitHorizontalTouchSlopOrCancellation(down.id) { change, overSlop ->
+                            change.consume()
+                            onDelta(overSlop)
+                        }
+                        if (dragStart != null) {
+                            horizontalDrag(dragStart.id) { change ->
+                                val delta = change.position.x - change.previousPosition.x
+                                if (delta != 0f) {
+                                    onDelta(delta)
+                                    change.consume()
+                                }
+                            }
+                        }
+                    } finally {
+                        dragging = false
                     }
-                )
+                }
             },
         contentAlignment = androidx.compose.ui.Alignment.Center
     ) {
