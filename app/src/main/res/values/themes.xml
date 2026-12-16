@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.GsAIBuilder" parent="android:Theme.Material.NoActionBar">
-        <item name="android:statusBarColor">#141312</item>
+        <item name="android:statusBarColor">#071426</item>
         <item name="android:navigationBarColor">#141312</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
