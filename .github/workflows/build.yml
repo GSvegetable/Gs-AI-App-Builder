@@ -30,17 +30,20 @@ jobs:
         run: |
           set -euo pipefail
           APK_LIST="$RUNNER_TEMP/apk-paths.txt"
+          APK_RAW="$RUNNER_TEMP/apk-paths-raw.txt"
 
-          # Search the entire runner: this project writes Gradle outputs to
-          # /opt/dev/gs-build/app, outside GITHUB_WORKSPACE.
-          find / -type f -name '*.apk' -print 2>/dev/null | sort -u | tee "$APK_LIST"
+          # Search globally. Some runner directories are not readable; keep
+          # any APK paths already found and validate the resulting list below.
+          find / -type f -name '*.apk' -print 2>/dev/null > "$APK_RAW" || true
+          sort -u "$APK_RAW" > "$APK_LIST"
 
           if [ ! -s "$APK_LIST" ]; then
             echo "ERROR: No APK files found anywhere on the runner!"
             exit 1
           fi
 
-          echo "Found $(wc -l < "$APK_LIST") APK file(s)."
+          echo "Found $(wc -l < "$APK_LIST") APK file(s):"
+          cat "$APK_LIST"
           {
             echo "apk_paths<<EOF"
             cat "$APK_LIST"
