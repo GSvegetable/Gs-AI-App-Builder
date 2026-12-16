@@ -13,8 +13,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,9 +25,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -45,6 +51,10 @@ import com.gs.aibuilder.ui.theme.TextFaint
 /**
  * 模型接入设置。key 只存在这台手机上，不进代码库也不进安装包。
  * 顶部两个来源可以直接切：DeepSeek / 本地模型。
+ *
+ * - API Key 默认遮住，右侧可以点「显示」
+ * - 内容可滚动：横屏或小屏、弹出键盘时，保存按钮不会被挤出屏幕
+ * - 输入框聚焦时描边变陶土色
  */
 @Composable
 fun SettingsDialog(
@@ -80,10 +90,24 @@ fun SettingsDialog(
                 .fillMaxWidth()
                 .background(Panel, RoundedCornerShape(16.dp))
                 .border(1.dp, Hair, RoundedCornerShape(16.dp))
-                .padding(16.dp)
         ) {
-            Column {
-                Kicker(if (connected) "已连接模型" else "还没接模型", color = if (connected) Sage else TextFaint)
+            Column(
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .size(6.dp)
+                            .background(if (connected) Sage else TextFaint, RoundedCornerShape(3.dp))
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Kicker(
+                        if (connected) "已连接模型" else "还没接模型",
+                        color = if (connected) Sage else TextFaint
+                    )
+                }
                 Spacer(Modifier.height(6.dp))
                 androidx.compose.material3.Text(
                     "模型接入",
@@ -110,7 +134,11 @@ fun SettingsDialog(
                 }
                 Spacer(Modifier.height(14.dp))
 
-                Field("API Key", key, { key = it }, placeholder = if (picked.local) "local" else "sk-…")
+                Field(
+                    "API Key", key, { key = it },
+                    placeholder = if (picked.local) "local" else "sk-…",
+                    secret = !picked.local
+                )
                 Spacer(Modifier.height(10.dp))
                 Field("接口地址", base, { base = it }, placeholder = picked.defaultBase)
                 Spacer(Modifier.height(10.dp))
@@ -126,13 +154,15 @@ fun SettingsDialog(
                     )
                 } else {
                     Spacer(Modifier.height(12.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.clickable { deepThink = !deepThink },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Box(
                             Modifier
                                 .size(18.dp)
                                 .background(if (deepThink) Accent else PanelHi, RoundedCornerShape(6.dp))
-                                .border(1.dp, if (deepThink) Accent else Hair, RoundedCornerShape(6.dp))
-                                .clickable { deepThink = !deepThink },
+                                .border(1.dp, if (deepThink) Accent else Hair, RoundedCornerShape(6.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             if (deepThink) {
@@ -158,7 +188,7 @@ fun SettingsDialog(
                     Box(
                         Modifier
                             .weight(1f)
-                            .heightIn(min = 40.dp)
+                            .heightIn(min = 42.dp)
                             .background(PanelHi, RoundedCornerShape(10.dp))
                             .border(1.dp, Hair, RoundedCornerShape(10.dp))
                             .clickable { onDismiss() },
@@ -167,14 +197,14 @@ fun SettingsDialog(
                         androidx.compose.material3.Text(
                             "取消",
                             fontWeight = FontWeight.Medium,
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             color = TextDim
                         )
                     }
                     Box(
                         Modifier
                             .weight(1f)
-                            .heightIn(min = 40.dp)
+                            .heightIn(min = 42.dp)
                             .background(Accent, RoundedCornerShape(10.dp))
                             .clickable { onSave(picked, key, base, modelText, deepThink) },
                         contentAlignment = Alignment.Center
@@ -182,7 +212,7 @@ fun SettingsDialog(
                         androidx.compose.material3.Text(
                             "保存",
                             fontWeight = FontWeight.Medium,
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             color = InkDeep
                         )
                     }
@@ -211,36 +241,69 @@ private fun ProviderChip(label: String, active: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Field(label: String, value: String, onChange: (String) -> Unit, placeholder: String) {
+private fun Field(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+    placeholder: String,
+    secret: Boolean = false
+) {
+    var focused by remember { mutableStateOf(false) }
+    var reveal by remember { mutableStateOf(false) }
     Column {
         Kicker(label, color = TextFaint)
         Spacer(Modifier.height(5.dp))
-        Box(
+        Row(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 40.dp)
+                .heightIn(min = 42.dp)
                 .background(PanelHi, RoundedCornerShape(10.dp))
-                .border(1.dp, Hair, RoundedCornerShape(10.dp))
-                .padding(horizontal = 11.dp, vertical = 10.dp)
+                .border(
+                    1.dp,
+                    if (focused) Accent.copy(alpha = 0.55f) else Hair,
+                    RoundedCornerShape(10.dp)
+                )
+                .padding(horizontal = 11.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            if (value.isEmpty()) {
-                androidx.compose.material3.Text(
-                    placeholder,
-                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                    color = TextFaint
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) {
+                    androidx.compose.material3.Text(
+                        placeholder,
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        color = TextFaint
+                    )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onChange,
+                    singleLine = true,
+                    visualTransformation = if (secret && !reveal) {
+                        PasswordVisualTransformation()
+                    } else {
+                        VisualTransformation.None
+                    },
+                    textStyle = TextStyle(
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 12.sp,
+                        color = Text
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { focused = it.isFocused },
+                    cursorBrush = SolidColor(Accent)
                 )
             }
-            BasicTextField(
-                value = value,
-                onValueChange = onChange,
-                textStyle = TextStyle(
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 12.sp,
-                    color = Text
-                ),
-                modifier = Modifier.fillMaxWidth(),
-                cursorBrush = SolidColor(TextDim)
-            )
+            if (secret) {
+                androidx.compose.material3.Text(
+                    if (reveal) "隐藏" else "显示",
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .clickable { reveal = !reveal },
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                    color = TextDim
+                )
+            }
         }
     }
 }
