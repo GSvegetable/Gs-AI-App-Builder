@@ -1,5 +1,8 @@
 package com.gs.aibuilder.ui.chat
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -126,7 +129,16 @@ fun ChatPanel(
                 item { EmptyState(onStarter = onSend) }
             }
             items(state.messages, key = { it.id }) { message ->
-                MessageRow(message = message, onPick = onPick)
+                AnimatedVisibility(
+                    visible = true,
+                    enter = fadeIn(tween(220)) + slideInVertically(
+                        initialOffsetY = { it / 7 },
+                        animationSpec = tween(240)
+                    ),
+                    label = "message-enter"
+                ) {
+                    MessageRow(message = message, onPick = onPick)
+                }
             }
             if (state.thinking) {
                 item { ThinkingRow() }
