@@ -256,3 +256,49 @@ fun IconBurst(modifier: Modifier = Modifier, color: Color = Accent, stroke: Dp =
         }
     }
 }
+
+
+/** 历史对话：对话气泡叠加回看时钟，避免与普通消息图标混淆。 */
+@Composable
+fun IconHistory(modifier: Modifier = Modifier, color: Color = Text, stroke: Dp = 1.8.dp) {
+    Canvas(modifier) {
+        val w = stroke.toPx()
+        val r = size.minDimension * 0.34f
+        val c = Offset(size.width * 0.46f, size.height * 0.5f)
+        drawCircle(color, r, c, style = Stroke(w))
+        drawLine(color, Offset(c.x, c.y), Offset(c.x, c.y - r * 0.52f), w, StrokeCap.Round)
+        drawLine(color, Offset(c.x, c.y), Offset(c.x + r * 0.42f, c.y + r * 0.22f), w, StrokeCap.Round)
+        drawArc(color, 205f, 235f, false,
+            Offset(c.x - r * 1.18f, c.y - r * 1.18f),
+            Size(r * 2.36f, r * 2.36f), style = Stroke(w))
+        drawLine(color, Offset(size.width * 0.12f, size.height * 0.25f),
+            Offset(size.width * 0.12f, size.height * 0.52f), w, StrokeCap.Round)
+        drawLine(color, Offset(size.width * 0.12f, size.height * 0.25f),
+            Offset(size.width * 0.34f, size.height * 0.25f), w, StrokeCap.Round)
+    }
+}
+
+/** AI 空间：独立工作画布与中心灵感星芒。 */
+@Composable
+fun IconWorkspace(modifier: Modifier = Modifier, color: Color = Text, stroke: Dp = 1.8.dp) {
+    Canvas(modifier) {
+        val w = stroke.toPx()
+        val left = size.width * 0.12f
+        val top = size.height * 0.2f
+        val right = size.width * 0.88f
+        val bottom = size.height * 0.82f
+        drawRoundRect(color, Offset(left, top), Size(right-left, bottom-top),
+            androidx.compose.ui.geometry.CornerRadius(size.minDimension * 0.12f), style = Stroke(w))
+        drawLine(color, Offset(left, size.height * 0.38f), Offset(right, size.height * 0.38f), w, StrokeCap.Round)
+        val cx = size.width * 0.55f
+        val cy = size.height * 0.6f
+        val r = size.minDimension * 0.17f
+        repeat(4) { i ->
+            val a = i * Math.PI / 2.0
+            drawLine(color, Offset(cx, cy),
+                Offset(cx + (r * cos(a)).toFloat(), cy + (r * sin(a)).toFloat()),
+                w, StrokeCap.Round)
+        }
+        drawCircle(color, size.minDimension * 0.035f, Offset(cx, cy))
+    }
+}
