@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,6 +52,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -136,6 +138,11 @@ fun CanvasPanel(
             zoom = zoom.floatValue,
             onZoom = { delta -> zoom.floatValue = (zoom.floatValue + delta).coerceIn(0.4f, 2.4f) },
             onArrange = onArrange,
+            // 平移走远了以后，一键回到 100% 和原点
+            onReset = {
+                zoom.floatValue = 1f
+                pan.value = Offset.Zero
+            },
             blockCount = state.blocks.size
         )
 
@@ -288,7 +295,7 @@ fun CanvasPanel(
                 }
 
                 if (state.blocks.isEmpty() && state.strokes.isEmpty()) {
-                    EmptyCanvasHint()
+                    EmptyCanvasHint(onAskAi)
                 }
 
                 Box(
@@ -356,6 +363,7 @@ private fun CanvasTopBar(
     zoom: Float,
     onZoom: (Float) -> Unit,
     onArrange: () -> Unit,
+    onReset: () -> Unit,
     blockCount: Int
 ) {
     Row(
@@ -374,6 +382,8 @@ private fun CanvasTopBar(
             Spacer(Modifier.height(2.dp))
             Kicker(blockCount.toString() + " 个块 · " + ((zoom * 100).roundToInt()) + "%")
         }
+        ToolChip(text = "归位", onClick = onReset)
+        Spacer(Modifier.width(6.dp))
         ToolChip(text = "整理", onClick = onArrange)
         Spacer(Modifier.width(6.dp))
         ToolChip(text = "−", onClick = { onZoom(-0.15f) })
@@ -583,6 +593,7 @@ private fun SpecStrip(spec: List<com.gs.aibuilder.core.model.SpecItem>) {
     }
 }
 
+/** 圈注条：窄屏放不下时可以横向滑，单条过长就截断，点一下清掉这条。 */
 @Composable
 private fun AnnotationStrip(
     annotations: List<Annotation>,
@@ -597,29 +608,39 @@ private fun AnnotationStrip(
     ) {
         Kicker("圈注 " + annotations.size, color = Accent)
         Spacer(Modifier.width(8.dp))
-        annotations.takeLast(3).forEach { annotation ->
-            Box(
-                Modifier
-                    .padding(end = 6.dp)
-                    .background(Panel, RoundedCornerShape(9.dp))
-                    .border(1.dp, Hair, RoundedCornerShape(9.dp))
-                    .clickable { onClear(annotation.id) }
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-                androidx.compose.material3.Text(
-                    annotation.note.ifBlank { annotation.blockLabel },
-                    color = TextDim,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 10.sp,
-                    maxLines = 1
-                )
+        Row(
+            Modifier
+                .weight(1f)
+                .horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            annotations.takeLast(3).forEach { annotation ->
+                Box(
+                    Modifier
+                        .padding(end = 6.dp)
+                        .background(Panel, RoundedCornerShape(9.dp))
+                        .border(1.dp, Hair, RoundedCornerShape(9.dp))
+                        .clickable { onClear(annotation.id) }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    androidx.compose.material3.Text(
+                        annotation.note.ifBlank { annotation.blockLabel },
+                        modifier = Modifier.widthIn(max = 180.dp),
+                        color = TextDim,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
 }
 
+/** 空画布提示：不再说「在左边」（窄屏聊天是页签），给一个直接回聊天的按钮。 */
 @Composable
-private fun BoxScope.EmptyCanvasHint() {
+private fun BoxScope.EmptyCanvasHint(onAskAi: () -> Unit) {
     Box(
         Modifier
             .align(Alignment.Center)
@@ -640,14 +661,33 @@ private fun BoxScope.EmptyCanvasHint() {
             )
             Spacer(Modifier.height(6.dp))
             androidx.compose.material3.Text(
-                "先在左边说一句话。",
+                "先去聊天里说一句话，或者自己用下面的工具摆。",
                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                 color = TextFaint
             )
+            Spacer(Modifier.height(12.dp))
+            Box(
+                Modifier
+                    .background(AccentSoft, RoundedCornerShape(10.dp))
+                    .border(1.dp, Accent, RoundedCornerShape(10.dp))
+                    .clickable { onAskAi() }
+                    .padding(horizontal = 12.dp, vertical = 7.dp)
+            ) {
+                androidx.compose.material3.Text(
+                    "去聊天 ›",
+                    color = Accent,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp
+                )
+            }
         }
     }
 }
 
+/**
+ * 圈注对话框。没写文字不让发（架构文档「批注校验」那条）：
+ * 空白说明发给 AI 等于没说，所以确认键在没内容时熄灭。
+ */
 @Composable
 private fun MarkDialog(
     mark: PendingMark,
@@ -655,6 +695,7 @@ private fun MarkDialog(
     onConfirm: (String) -> Unit
 ) {
     var note by remember { mutableStateOf("") }
+    val canConfirm = note.isNotBlank()
     val presets = listOf("太空了", "再简洁点", "换成暖色", "这块不要了")
     Dialog(onDismissRequest = onDismiss) {
         Box(
@@ -673,12 +714,16 @@ private fun MarkDialog(
                     color = Text
                 )
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     presets.forEach { preset ->
+                        val chosen = note == preset
                         Box(
                             Modifier
-                                .background(PanelHi, RoundedCornerShape(9.dp))
-                                .border(1.dp, Hair, RoundedCornerShape(9.dp))
+                                .background(if (chosen) AccentSoft else PanelHi, RoundedCornerShape(9.dp))
+                                .border(1.dp, if (chosen) Accent else Hair, RoundedCornerShape(9.dp))
                                 .clickable { note = preset }
                                 .padding(horizontal = 9.dp, vertical = 6.dp)
                         ) {
@@ -686,7 +731,7 @@ private fun MarkDialog(
                                 preset,
                                 fontWeight = FontWeight.Normal,
                                 fontSize = 11.sp,
-                                color = TextDim
+                                color = if (chosen) Accent else TextDim
                             )
                         }
                     }
@@ -716,7 +761,15 @@ private fun MarkDialog(
                             color = Text
                         ),
                         modifier = Modifier.fillMaxWidth(),
-                        cursorBrush = SolidColor(TextDim)
+                        cursorBrush = SolidColor(Accent)
+                    )
+                }
+                if (!canConfirm) {
+                    Spacer(Modifier.height(6.dp))
+                    androidx.compose.material3.Text(
+                        "需要写一句说明，AI 才知道要怎么改。",
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        color = TextFaint
                     )
                 }
                 Spacer(Modifier.height(14.dp))
@@ -724,7 +777,7 @@ private fun MarkDialog(
                     Box(
                         Modifier
                             .weight(1f)
-                            .heightIn(min = 40.dp)
+                            .heightIn(min = 42.dp)
                             .background(PanelHi, RoundedCornerShape(10.dp))
                             .border(1.dp, Hair, RoundedCornerShape(10.dp))
                             .clickable { onDismiss() },
@@ -733,23 +786,24 @@ private fun MarkDialog(
                         androidx.compose.material3.Text(
                             "取消",
                             fontWeight = FontWeight.Medium,
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             color = TextDim
                         )
                     }
                     Box(
                         Modifier
                             .weight(1f)
-                            .heightIn(min = 40.dp)
-                            .background(Accent, RoundedCornerShape(10.dp))
-                            .clickable { onConfirm(note) },
+                            .heightIn(min = 42.dp)
+                            .background(if (canConfirm) Accent else PanelHi, RoundedCornerShape(10.dp))
+                            .border(1.dp, if (canConfirm) Accent else Hair, RoundedCornerShape(10.dp))
+                            .clickable(enabled = canConfirm) { onConfirm(note.trim()) },
                         contentAlignment = Alignment.Center
                     ) {
                         androidx.compose.material3.Text(
                             "告诉 AI",
                             fontWeight = FontWeight.Medium,
-                            fontSize = 12.sp,
-                            color = InkDeep
+                            fontSize = 13.sp,
+                            color = if (canConfirm) InkDeep else TextFaint
                         )
                     }
                 }
