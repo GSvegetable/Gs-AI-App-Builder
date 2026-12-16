@@ -170,20 +170,19 @@ private fun MainArea(
     if (landscape) {
         var ratio by remember { mutableFloatStateOf(0.45f) }
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val totalWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
+            val availableWidthPx = with(LocalDensity.current) { (maxWidth - 12.dp).toPx() }
             Row(Modifier.fillMaxSize()) {
                 PanelShell(
                     Modifier
                         .fillMaxHeight()
                         .weight(ratio)
-                        .padding(end = 6.dp)
                 ) {
                     ChatArea(state, vm, onTab, onAskAi, onOpenSettings)
                 }
                 SplitHandle(
                     onDelta = { deltaPx ->
-                        if (totalWidthPx > 0f) {
-                            ratio = (ratio + deltaPx / totalWidthPx).coerceIn(0.25f, 0.75f)
+                        if (availableWidthPx > 0f) {
+                            ratio = (ratio + deltaPx / availableWidthPx).coerceIn(0.25f, 0.75f)
                         }
                     }
                 )
@@ -191,7 +190,6 @@ private fun MainArea(
                     Modifier
                         .fillMaxHeight()
                         .weight(1f - ratio)
-                        .padding(start = 6.dp)
                 ) {
                     SpaceArea(state, vm, onAskAi)
                 }
