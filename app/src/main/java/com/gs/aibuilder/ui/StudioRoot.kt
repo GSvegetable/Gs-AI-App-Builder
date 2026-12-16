@@ -1,5 +1,9 @@
 package com.gs.aibuilder.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +30,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -42,11 +48,15 @@ import com.gs.aibuilder.ui.theme.Accent
 import com.gs.aibuilder.ui.theme.AccentSoft
 import com.gs.aibuilder.ui.theme.Hair
 import com.gs.aibuilder.ui.theme.InkDeep
-import com.gs.aibuilder.ui.theme.PanelShell
 import com.gs.aibuilder.ui.theme.Panel
+import com.gs.aibuilder.ui.theme.PanelShell
 import com.gs.aibuilder.ui.theme.TextDim
 
 enum class StudioTab { CHAT, SPACE }
+
+// 图标栏宽 64dp，再加 6dp 的呼吸缝；窄屏抽屉要躲开这两个数
+private val RailGap = 6.dp
+private val DrawerOffset = 64.dp + RailGap
 
 @Composable
 fun StudioRoot() {
@@ -82,9 +92,16 @@ fun StudioRoot() {
                         showSessions = false
                     },
                     onSessions = { showSessions = !showSessions },
-                    onSpace = { tab = StudioTab.SPACE },
-                    onSettings = { showSettings = true }
+                    onSpace = {
+                        tab = StudioTab.SPACE
+                        showSessions = false
+                    },
+                    onSettings = { showSettings = true },
+                    // 宽屏历史列常驻，所以图标常亮；窄屏跟着抽屉开合
+                    sessionsActive = wide || showSessions,
+                    spaceActive = !wide && !landscape && tab == StudioTab.SPACE
                 )
+                Spacer(Modifier.width(RailGap))
                 if (wide) {
                     SessionList(
                         sessions = state.sessions,
@@ -108,9 +125,13 @@ fun StudioRoot() {
                 )
             }
 
-            if (!wide && showSessions) {
+            AnimatedVisibility(
+                visible = !wide && showSessions,
+                enter = fadeIn(tween(140)),
+                exit = fadeOut(tween(100))
+            ) {
                 Row(Modifier.fillMaxSize()) {
-                    Spacer(Modifier.width(64.dp))
+                    Spacer(Modifier.width(DrawerOffset))
                     Box(
                         Modifier
                             .weight(1f)
@@ -123,6 +144,7 @@ fun StudioRoot() {
                             currentId = state.sessionId,
                             onOpen = {
                                 vm.openSession(it)
+                                tab = StudioTab.CHAT
                                 showSessions = false
                             },
                             onDelete = { vm.deleteSession(it) },
@@ -244,44 +266,46 @@ private fun SpaceArea(
     )
 }
 
+/** 窄屏的「聊天 / AI 空间」切换：一条分段控件，不再是两颗各自带描边的按钮。 */
 @Composable
 private fun TabBar(tab: StudioTab, onTab: (StudioTab) -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 8.dp)
+            .padding(bottom = 8.dp)
+            .background(Panel, shape)
+            .border(1.dp, Hair, shape)
+            .padding(3.dp)
     ) {
         TabButton("聊天", tab == StudioTab.CHAT) { onTab(StudioTab.CHAT) }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(3.dp))
         TabButton("AI 空间", tab == StudioTab.SPACE) { onTab(StudioTab.SPACE) }
     }
 }
 
 @Composable
-private fun TabButton(text: String, active: Boolean, onClick: () -> Unit) {
+private fun RowScope.TabButton(text: String, active: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(11.dp)
     Box(
         Modifier
-            .background(
-                if (active) AccentSoft else Panel,
-                RoundedCornerShape(10.dp)
-            )
-            .border(
-                1.dp,
-                if (active) Accent else Hair,
-                RoundedCornerShape(10.dp)
-            )
+            .weight(1f)
+            .background(if (active) AccentSoft else Color.Transparent, shape)
+            .border(1.dp, if (active) Accent.copy(alpha = 0.5f) else Color.Transparent, shape)
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .padding(vertical = 9.dp),
+        contentAlignment = Alignment.Center
     ) {
         androidx.compose.material3.Text(
             text,
             color = if (active) Accent else TextDim,
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Medium
         )
     }
 }
 
+/** 横屏中间那条可拖的分隔条，中间有一小段把手，看得出能拖。 */
 @Composable
 private fun SplitHandle(horizontal: Boolean, onDelta: (Float) -> Unit) {
     Box(
@@ -303,6 +327,16 @@ private fun SplitHandle(horizontal: Boolean, onDelta: (Float) -> Unit) {
                         onDelta(dragAmount)
                     }
                 }
-            }
-    )
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier
+                .then(
+                    if (horizontal) Modifier.width(36.dp).height(3.dp)
+                    else Modifier.width(3.dp).height(36.dp)
+                )
+                .background(Hair, RoundedCornerShape(2.dp))
+        )
+    }
 }

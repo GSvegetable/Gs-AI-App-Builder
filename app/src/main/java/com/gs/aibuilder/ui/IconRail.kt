@@ -19,18 +19,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gs.aibuilder.ui.theme.Accent
+import com.gs.aibuilder.ui.theme.AccentSoft
 import com.gs.aibuilder.ui.theme.Hair
 import com.gs.aibuilder.ui.theme.IconBox
 import com.gs.aibuilder.ui.theme.IconBubble
-import com.gs.aibuilder.ui.theme.IconSliders
 import com.gs.aibuilder.ui.theme.IconPlus
+import com.gs.aibuilder.ui.theme.IconSliders
 import com.gs.aibuilder.ui.theme.Ink
 import com.gs.aibuilder.ui.theme.InkDeep
 import com.gs.aibuilder.ui.theme.PanelHi
+import com.gs.aibuilder.ui.theme.Sage
 import com.gs.aibuilder.ui.theme.Text
+import com.gs.aibuilder.ui.theme.TextFaint
 
 /**
  * 最左边的图标栏，参照 Claude App：新会话是大白圆，其余是描边图标，底下一个头像圈。
+ *
+ * - 当前所在的入口会亮成陶土色（sessionsActive / spaceActive）
+ * - 头像右下角的小点表示模型有没有接上（苔绿 = 已接，灰 = 没接）
  */
 @Composable
 fun IconRail(
@@ -39,7 +45,9 @@ fun IconRail(
     onSessions: () -> Unit,
     onSpace: () -> Unit,
     onSettings: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sessionsActive: Boolean = false,
+    spaceActive: Boolean = false
 ) {
     Column(
         modifier
@@ -60,38 +68,60 @@ fun IconRail(
             IconPlus(Modifier.size(20.dp), color = InkDeep)
         }
         Spacer(Modifier.size(14.dp))
-        RailIcon(content = { IconBubble(Modifier.size(19.dp), color = Text) }, onClick = onSessions)
+        RailIcon(active = sessionsActive, onClick = onSessions) { tint ->
+            IconBubble(Modifier.size(19.dp), color = tint)
+        }
         Spacer(Modifier.size(8.dp))
-        RailIcon(content = { IconBox(Modifier.size(19.dp), color = Text) }, onClick = onSpace)
+        RailIcon(active = spaceActive, onClick = onSpace) { tint ->
+            IconBox(Modifier.size(19.dp), color = tint)
+        }
         Spacer(Modifier.size(8.dp))
-        RailIcon(content = { IconSliders(Modifier.size(19.dp), color = Text) }, onClick = onSettings)
+        RailIcon(active = false, onClick = onSettings) { tint ->
+            IconSliders(Modifier.size(19.dp), color = tint)
+        }
         Spacer(Modifier.weight(1f))
-        // 头像：陶土色圆圈 + 名字首字
-        Box(
-            Modifier
-                .size(38.dp)
-                .background(Accent, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            androidx.compose.material3.Text(
-                "宫",
-                color = Color(0xFF231512),
-                fontSize = 16.sp
+        // 头像：陶土色圆圈 + 名字首字，右下角是模型连接状态
+        Box(Modifier.size(42.dp)) {
+            Box(
+                Modifier
+                    .size(38.dp)
+                    .align(Alignment.Center)
+                    .background(Accent, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                androidx.compose.material3.Text(
+                    "宫",
+                    color = Color(0xFF231512),
+                    fontSize = 16.sp
+                )
+            }
+            Box(
+                Modifier
+                    .size(14.dp)
+                    .align(Alignment.BottomEnd)
+                    .background(Ink, CircleShape)
+                    .padding(2.5.dp)
+                    .background(if (connected) Sage else TextFaint, CircleShape)
             )
         }
     }
 }
 
 @Composable
-private fun RailIcon(content: @Composable () -> Unit, onClick: () -> Unit) {
+private fun RailIcon(
+    active: Boolean,
+    onClick: () -> Unit,
+    content: @Composable (Color) -> Unit
+) {
+    val shape = RoundedCornerShape(12.dp)
     Box(
         Modifier
             .size(38.dp)
-            .background(PanelHi, RoundedCornerShape(12.dp))
-            .border(1.dp, Hair, RoundedCornerShape(12.dp))
+            .background(if (active) AccentSoft else PanelHi, shape)
+            .border(1.dp, if (active) Accent else Hair, shape)
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
-        content()
+        content(if (active) Accent else Text)
     }
 }
