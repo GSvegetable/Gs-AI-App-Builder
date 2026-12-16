@@ -392,39 +392,138 @@ private fun ToolBar(
         Modifier
             .fillMaxWidth()
             .background(Panel)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .padding(horizontal = 10.dp, vertical = 9.dp)
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ToolChip(text = "选", active = mode == CanvasMode.SELECT, onClick = { onSelect(CanvasMode.SELECT) })
-        ToolChip(text = "移", active = mode == CanvasMode.PAN, onClick = { onSelect(CanvasMode.PAN) })
-        ToolChip(text = "字", active = mode == CanvasMode.TEXT, onClick = { onSelect(CanvasMode.TEXT) })
-        ToolChip(text = "形", active = mode == CanvasMode.SHAPE, onClick = { onSelect(CanvasMode.SHAPE) })
-        ToolChip(text = "签", active = mode == CanvasMode.NOTE, onClick = { onSelect(CanvasMode.NOTE) })
-        ToolChip(text = "笔", active = mode == CanvasMode.PEN, onClick = { onSelect(CanvasMode.PEN) })
-        ToolChip(text = "圈", active = mode == CanvasMode.RECT, onClick = { onSelect(CanvasMode.RECT) })
-        ToolChip(text = "问 AI", active = mode == CanvasMode.AI, onClick = onAskAi)
+        CanvasMode.values().forEach { tool ->
+            IconToolButton(
+                mode = tool,
+                active = mode == tool,
+                onClick = {
+                    if (tool == CanvasMode.AI) onAskAi() else onSelect(tool)
+                }
+            )
+        }
     }
 }
 
 @Composable
-private fun ToolChip(text: String, active: Boolean = false, onClick: () -> Unit) {
+private fun IconToolButton(
+    mode: CanvasMode,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    val tint = if (active) Accent else TextDim
     Box(
         Modifier
-            .heightIn(min = 32.dp)
-            .background(if (active) AccentSoft else PanelHi, RoundedCornerShape(10.dp))
-            .border(1.dp, if (active) Accent else Hair, RoundedCornerShape(10.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 11.dp, vertical = 7.dp),
+            .size(40.dp)
+            .background(
+                if (active) AccentSoft else PanelHi,
+                RoundedCornerShape(11.dp)
+            )
+            .border(
+                1.dp,
+                if (active) Accent.copy(alpha = 0.8f) else Hair,
+                RoundedCornerShape(11.dp)
+            )
+            .clickable(
+                onClickLabel = mode.label,
+                onClick = onClick
+            )
+            .padding(9.dp),
         contentAlignment = Alignment.Center
     ) {
-        androidx.compose.material3.Text(
-            text,
-            color = if (active) Accent else TextDim,
-            fontWeight = FontWeight.Medium,
-            fontSize = 12.sp
-        )
+        Canvas(Modifier.fillMaxSize()) {
+            val s = size.minDimension
+            val sw = 1.8.dp.toPx()
+            fun line(a: Offset, b: Offset) = drawLine(tint, a, b, sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            fun star(cx: Float, cy: Float, r: Float) {
+                val p = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(cx, cy - r)
+                    lineTo(cx + r * 0.22f, cy - r * 0.22f)
+                    lineTo(cx + r, cy)
+                    lineTo(cx + r * 0.22f, cy + r * 0.22f)
+                    lineTo(cx, cy + r)
+                    lineTo(cx - r * 0.22f, cy + r * 0.22f)
+                    lineTo(cx - r, cy)
+                    lineTo(cx - r * 0.22f, cy - r * 0.22f)
+                    close()
+                }
+                drawPath(p, tint)
+            }
+            when (mode) {
+                CanvasMode.SELECT -> {
+                    val p = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(s * 0.20f, s * 0.10f)
+                        lineTo(s * 0.20f, s * 0.82f)
+                        lineTo(s * 0.40f, s * 0.62f)
+                        lineTo(s * 0.55f, s * 0.91f)
+                        lineTo(s * 0.69f, s * 0.84f)
+                        lineTo(s * 0.54f, s * 0.55f)
+                        lineTo(s * 0.83f, s * 0.55f)
+                        close()
+                    }
+                    drawPath(p, tint)
+                }
+                CanvasMode.PAN -> {
+                    val c = Offset(s * 0.5f, s * 0.5f)
+                    line(Offset(c.x, s * 0.12f), Offset(c.x, s * 0.88f))
+                    line(Offset(s * 0.12f, c.y), Offset(s * 0.88f, c.y))
+                    line(Offset(s * 0.5f, s * 0.12f), Offset(s * 0.34f, s * 0.29f))
+                    line(Offset(s * 0.5f, s * 0.12f), Offset(s * 0.66f, s * 0.29f))
+                    line(Offset(s * 0.5f, s * 0.88f), Offset(s * 0.34f, s * 0.71f))
+                    line(Offset(s * 0.5f, s * 0.88f), Offset(s * 0.66f, s * 0.71f))
+                    line(Offset(s * 0.12f, s * 0.5f), Offset(s * 0.29f, s * 0.34f))
+                    line(Offset(s * 0.12f, s * 0.5f), Offset(s * 0.29f, s * 0.66f))
+                    line(Offset(s * 0.88f, s * 0.5f), Offset(s * 0.71f, s * 0.34f))
+                    line(Offset(s * 0.88f, s * 0.5f), Offset(s * 0.71f, s * 0.66f))
+                }
+                CanvasMode.TEXT -> {
+                    line(Offset(s * 0.18f, s * 0.22f), Offset(s * 0.82f, s * 0.22f))
+                    line(Offset(s * 0.5f, s * 0.22f), Offset(s * 0.5f, s * 0.84f))
+                }
+                CanvasMode.SHAPE -> {
+                    drawRoundRect(tint, Offset(s * 0.14f, s * 0.14f), Size(s * 0.72f, s * 0.72f), androidx.compose.ui.geometry.CornerRadius(s * 0.08f), style = Stroke(sw))
+                    drawCircle(tint, s * 0.13f, Offset(s * 0.5f, s * 0.5f), style = Stroke(sw))
+                }
+                CanvasMode.NOTE -> {
+                    val p = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(s * 0.18f, s * 0.12f)
+                        lineTo(s * 0.62f, s * 0.12f)
+                        lineTo(s * 0.82f, s * 0.32f)
+                        lineTo(s * 0.82f, s * 0.88f)
+                        lineTo(s * 0.18f, s * 0.88f)
+                        close()
+                    }
+                    drawPath(p, tint, style = Stroke(sw))
+                    line(Offset(s * 0.62f, s * 0.12f), Offset(s * 0.62f, s * 0.32f))
+                    line(Offset(s * 0.62f, s * 0.32f), Offset(s * 0.82f, s * 0.32f))
+                    line(Offset(s * 0.30f, s * 0.52f), Offset(s * 0.68f, s * 0.52f))
+                    line(Offset(s * 0.30f, s * 0.68f), Offset(s * 0.62f, s * 0.68f))
+                }
+                CanvasMode.PEN -> {
+                    val p = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(s * 0.22f, s * 0.76f)
+                        lineTo(s * 0.68f, s * 0.22f)
+                        lineTo(s * 0.82f, s * 0.36f)
+                        lineTo(s * 0.36f, s * 0.82f)
+                        close()
+                    }
+                    drawPath(p, tint, style = Stroke(sw))
+                    line(Offset(s * 0.22f, s * 0.76f), Offset(s * 0.16f, s * 0.88f))
+                }
+                CanvasMode.RECT -> {
+                    drawRoundRect(tint, Offset(s * 0.12f, s * 0.18f), Size(s * 0.76f, s * 0.64f), androidx.compose.ui.geometry.CornerRadius(s * 0.06f), style = Stroke(sw, pathEffect = PathEffect.dashPathEffect(floatArrayOf(s * 0.12f, s * 0.08f))))
+                }
+                CanvasMode.AI -> {
+                    star(s * 0.43f, s * 0.48f, s * 0.34f)
+                    star(s * 0.79f, s * 0.20f, s * 0.13f)
+                    star(s * 0.78f, s * 0.78f, s * 0.10f)
+                }
+            }
+        }
     }
 }
 
