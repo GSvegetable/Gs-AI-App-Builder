@@ -318,6 +318,8 @@ class StudioViewModel(
                                 m
                             }
                         },
+                        // 出错也要收起「正在想…」，否则界面会一直卡在思考中
+                        thinking = false,
                         error = e.message
                     )
                 }
