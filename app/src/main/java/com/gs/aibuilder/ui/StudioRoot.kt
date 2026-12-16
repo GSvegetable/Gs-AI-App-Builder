@@ -16,8 +16,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -136,8 +137,8 @@ fun StudioRoot() {
 
             AnimatedVisibility(
                 visible = showSessions,
-                enter = slideInHorizontally(initialOffsetX = { it / 5 }, animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f)) + fadeIn(tween(180)),
-                exit = slideOutHorizontally(targetOffsetX = { it / 5 }, animationSpec = tween(150)) + fadeOut(tween(120))
+                enter = slideInHorizontally(initialOffsetX = { -it / 5 }, animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f)) + fadeIn(tween(180)),
+                exit = slideOutHorizontally(targetOffsetX = { -it / 5 }, animationSpec = tween(150)) + fadeOut(tween(120))
             ) {
                 Row(Modifier.fillMaxSize()) {
                     Spacer(Modifier.width(DrawerOffset))
@@ -201,6 +202,7 @@ private fun MainArea(
 ) {
     if (wide) {
         var ratio by remember { mutableFloatStateOf(if (landscape) 0.45f else 0.58f) }
+        val displayRatio by animateFloatAsState(ratio, spring(dampingRatio = 0.9f, stiffness = 700f), label = "split-follow")
         if (landscape) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val dragExtentPx = with(LocalDensity.current) { maxWidth.toPx() }
@@ -208,7 +210,7 @@ private fun MainArea(
                 PanelShell(
                     Modifier
                         .fillMaxHeight()
-                        .weight(ratio)
+                        .weight(displayRatio)
                         .padding(end = 5.dp)
                 ) {
                     ChatArea(state, vm, onTab, onAskAi, onOpenSettings)
@@ -216,12 +218,13 @@ private fun MainArea(
                 SplitHandle(
                     horizontal = false,
                     dragExtentPx = dragExtentPx,
-                    onDelta = { fraction -> ratio = (ratio + fraction).coerceIn(0.28f, 0.72f) }
+                    onDelta = { fraction -> ratio = (ratio + fraction).coerceIn(0.28f, 0.72f) },
+                    onFling = { velocity -> ratio = (ratio + velocity * 0.12f).coerceIn(0.28f, 0.72f) }
                 )
                 PanelShell(
                     Modifier
                         .fillMaxHeight()
-                        .weight(1f - ratio)
+                        .weight(1f - displayRatio)
                         .padding(start = 5.dp)
                 ) {
                     SecondaryArea(
@@ -251,7 +254,8 @@ private fun MainArea(
                 SplitHandle(
                     horizontal = true,
                     dragExtentPx = dragExtentPx,
-                    onDelta = { fraction -> ratio = (ratio + fraction).coerceIn(0.42f, 0.76f) }
+                    onDelta = { fraction -> ratio = (ratio + fraction).coerceIn(0.42f, 0.76f) },
+                    onFling = { velocity -> ratio = (ratio + velocity * 0.12f).coerceIn(0.42f, 0.76f) }
                 )
                 PanelShell(
                     Modifier
@@ -274,6 +278,7 @@ private fun MainArea(
         }
     } else if (landscape) {
         var ratio by remember { mutableFloatStateOf(0.45f) }
+        val displayRatio by animateFloatAsState(ratio, spring(dampingRatio = 0.9f, stiffness = 700f), label = "split-follow")
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val dragExtentPx = with(LocalDensity.current) { maxWidth.toPx() }
             Row(Modifier.fillMaxSize()) {
@@ -288,7 +293,8 @@ private fun MainArea(
             SplitHandle(
                 horizontal = false,
                 dragExtentPx = dragExtentPx,
-                onDelta = { fraction -> ratio = (ratio + fraction).coerceIn(0.25f, 0.75f) }
+                onDelta = { fraction -> ratio = (ratio + fraction).coerceIn(0.25f, 0.75f) },
+                onFling = { velocity -> ratio = (ratio + velocity * 0.12f).coerceIn(0.25f, 0.75f) }
             )
             PanelShell(
                 Modifier
@@ -471,7 +477,12 @@ private fun RowScope.TabButton(text: String, active: Boolean, onClick: () -> Uni
 
 /** 拖动量按真实面板尺寸归一化，分隔线与手指位移保持 1:1。 */
 @Composable
-private fun SplitHandle(horizontal: Boolean, dragExtentPx: Float, onDelta: (Float) -> Unit) {
+private fun SplitHandle(
+    horizontal: Boolean,
+    dragExtentPx: Float,
+    onDelta: (Float) -> Unit,
+    onFling: (Float) -> Unit
+) {
     var dragging by remember { mutableStateOf(false) }
     val handleColor by animateColorAsState(
         targetValue = if (dragging) Color.White else Hair,
@@ -490,27 +501,17 @@ private fun SplitHandle(horizontal: Boolean, dragExtentPx: Float, onDelta: (Floa
                 else Modifier.fillMaxHeight().width(16.dp)
             )
             .background(InkDeep)
-            .pointerInput(horizontal) {
-                if (horizontal) {
-                    detectVerticalDragGestures(
-                        onDragStart = { dragging = true },
-                        onDragEnd = { dragging = false },
-                        onDragCancel = { dragging = false }
-                    ) { change, dragAmount ->
-                        change.consume()
-                        onDelta(dragAmount / dragExtentPx.coerceAtLeast(1f))
-                    }
-                } else {
-                    detectHorizontalDragGestures(
-                        onDragStart = { dragging = true },
-                        onDragEnd = { dragging = false },
-                        onDragCancel = { dragging = false }
-                    ) { change, dragAmount ->
-                        change.consume()
-                        onDelta(dragAmount / dragExtentPx.coerceAtLeast(1f))
-                    }
+            .draggable(
+                orientation = if (horizontal) Orientation.Vertical else Orientation.Horizontal,
+                state = rememberDraggableState { delta ->
+                    onDelta(delta / dragExtentPx.coerceAtLeast(1f))
+                },
+                onDragStarted = { dragging = true },
+                onDragStopped = { velocity ->
+                    dragging = false
+                    onFling(velocity / dragExtentPx.coerceAtLeast(1f))
                 }
-            },
+            ),
         contentAlignment = Alignment.Center
     ) {
         Box(
