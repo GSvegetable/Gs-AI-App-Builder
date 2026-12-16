@@ -374,11 +374,11 @@ private fun CanvasTopBar(
             Spacer(Modifier.height(2.dp))
             Kicker(blockCount.toString() + " 个块 · " + ((zoom * 100).roundToInt()) + "%")
         }
-        ToolChip(text = "整理", onClick = onArrange)
+        TopBarAction(text = "整理", onClick = onArrange)
         Spacer(Modifier.width(6.dp))
-        ToolChip(text = "−", onClick = { onZoom(-0.15f) })
+        TopBarAction(text = "−", onClick = { onZoom(-0.15f) })
         Spacer(Modifier.width(6.dp))
-        ToolChip(text = "+", onClick = { onZoom(0.15f) })
+        TopBarAction(text = "+", onClick = { onZoom(0.15f) })
     }
 }
 
@@ -854,5 +854,26 @@ private fun MarkDialog(
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun TopBarAction(
+    text: String,
+    onClick: () -> Unit
+) {
+    Box(
+        Modifier
+            .background(PanelHi, RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        androidx.compose.material3.Text(
+            text = text,
+            style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+            color = Text
+        )
     }
 }
