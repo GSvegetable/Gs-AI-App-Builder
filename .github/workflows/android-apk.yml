@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - ui/deep-blue-icon-toolbar
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
