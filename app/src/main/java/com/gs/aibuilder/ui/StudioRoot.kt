@@ -96,37 +96,40 @@ fun StudioRoot() {
                     onNew = {
                         vm.newSession()
                         tab = StudioTab.CHAT
-                        showSessions = false
+                        showSessions = wide
                     },
-                    onSessions = { showSessions = !showSessions },
+                    onSessions = {
+                        if (wide) {
+                            showSessions = true
+                        } else {
+                            showSessions = !showSessions
+                            if (showSessions) tab = StudioTab.CHAT
+                        }
+                    },
                     onSpace = {
                         tab = StudioTab.SPACE
                         showSessions = false
                     },
                     onSettings = { showSettings = true },
-                    // 宽屏历史列常驻，所以图标常亮；窄屏跟着抽屉开合
-                    sessionsActive = wide || showSessions,
-                    spaceActive = !wide && !landscape && tab == StudioTab.SPACE
+                    // 历史记录与 AI 空间互斥：第二个窗口一次只显示一个
+                    sessionsActive = showSessions,
+                    spaceActive = if (wide || landscape) !showSessions else tab == StudioTab.SPACE
                 )
                 Spacer(Modifier.width(RailGap))
-                if (wide) {
-                    SessionList(
-                        sessions = state.sessions,
-                        currentId = state.sessionId,
-                        onOpen = { vm.openSession(it) },
-                        onDelete = { vm.deleteSession(it) },
-                        modifier = Modifier
-                            .width(268.dp)
-                            .fillMaxHeight()
-                            .padding(end = 8.dp)
-                    )
-                }
                 MainArea(
                     state = state,
                     vm = vm,
                     tab = tab,
                     onTab = { tab = it },
+                    wide = wide,
                     landscape = landscape,
+                    showSessions = showSessions,
+                    onOpenSession = {
+                        vm.openSession(it)
+                        tab = StudioTab.CHAT
+                        if (!wide) showSessions = false
+                    },
+                    onDeleteSession = { vm.deleteSession(it) },
                     onAskAi = { tab = StudioTab.CHAT },
                     onOpenSettings = { showSettings = true }
                 )
@@ -189,11 +192,80 @@ private fun MainArea(
     vm: StudioViewModel,
     tab: StudioTab,
     onTab: (StudioTab) -> Unit,
+    wide: Boolean,
     landscape: Boolean,
+    showSessions: Boolean,
+    onOpenSession: (String) -> Unit,
+    onDeleteSession: (String) -> Unit,
     onAskAi: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
-    if (landscape) {
+    if (wide) {
+        var ratio by remember { mutableFloatStateOf(if (landscape) 0.45f else 0.58f) }
+        if (landscape) {
+            Row(Modifier.fillMaxSize()) {
+                PanelShell(
+                    Modifier
+                        .fillMaxHeight()
+                        .weight(ratio)
+                        .padding(end = 5.dp)
+                ) {
+                    ChatArea(state, vm, onTab, onAskAi, onOpenSettings)
+                }
+                SplitHandle(
+                    horizontal = false,
+                    onDelta = { delta -> ratio = (ratio + delta * 0.002f).coerceIn(0.28f, 0.72f) }
+                )
+                PanelShell(
+                    Modifier
+                        .fillMaxHeight()
+                        .weight(1f - ratio)
+                        .padding(start = 5.dp)
+                ) {
+                    SecondaryArea(
+                        state = state,
+                        vm = vm,
+                        showSessions = showSessions,
+                        horizontalMotion = true,
+                        onOpenSession = onOpenSession,
+                        onDeleteSession = onDeleteSession,
+                        onAskAi = onAskAi
+                    )
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                PanelShell(
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(ratio)
+                        .padding(bottom = 5.dp)
+                ) {
+                    ChatArea(state, vm, onTab, onAskAi, onOpenSettings)
+                }
+                SplitHandle(
+                    horizontal = true,
+                    onDelta = { delta -> ratio = (ratio + delta * 0.002f).coerceIn(0.42f, 0.76f) }
+                )
+                PanelShell(
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f - ratio)
+                        .padding(top = 5.dp)
+                ) {
+                    SecondaryArea(
+                        state = state,
+                        vm = vm,
+                        showSessions = showSessions,
+                        horizontalMotion = false,
+                        onOpenSession = onOpenSession,
+                        onDeleteSession = onDeleteSession,
+                        onAskAi = onAskAi
+                    )
+                }
+            }
+        }
+    } else if (landscape && !showSessions) {
         var ratio by remember { mutableFloatStateOf(0.45f) }
         Row(Modifier.fillMaxSize()) {
             PanelShell(
@@ -216,6 +288,10 @@ private fun MainArea(
             ) {
                 SpaceArea(state, vm, onAskAi)
             }
+        }
+    } else if (landscape && showSessions) {
+        PanelShell(Modifier.fillMaxSize()) {
+            ChatArea(state, vm, onTab, onAskAi, onOpenSettings)
         }
     } else {
         Column(Modifier.fillMaxSize()) {
@@ -288,6 +364,63 @@ private fun SpaceArea(
         onAddStroke = { vm.addStroke(it) },
         onAskAi = onAskAi
     )
+}
+
+/**
+ * 宽屏始终保留聊天窗口，右侧/下方只在历史记录和 AI 空间之间切换。
+ * 两个内容使用同一套过渡，避免同时挂载出第三个窗口。
+ */
+@Composable
+private fun SecondaryArea(
+    state: StudioState,
+    vm: StudioViewModel,
+    showSessions: Boolean,
+    horizontalMotion: Boolean,
+    onOpenSession: (String) -> Unit,
+    onDeleteSession: (String) -> Unit,
+    onAskAi: () -> Unit
+) {
+    AnimatedContent(
+        targetState = showSessions,
+        transitionSpec = {
+            val enter = if (horizontalMotion) {
+                slideInHorizontally(
+                    initialOffsetX = { if (targetState) it / 8 else -it / 8 },
+                    animationSpec = spring(dampingRatio = 0.9f, stiffness = 400f)
+                )
+            } else {
+                slideInVertically(
+                    initialOffsetY = { if (targetState) it / 8 else -it / 8 },
+                    animationSpec = spring(dampingRatio = 0.9f, stiffness = 400f)
+                )
+            }
+            val exit = if (horizontalMotion) {
+                slideOutHorizontally(
+                    targetOffsetX = { if (targetState) -it / 10 else it / 10 },
+                    animationSpec = tween(150)
+                )
+            } else {
+                slideOutVertically(
+                    targetOffsetY = { if (targetState) -it / 10 else it / 10 },
+                    animationSpec = tween(150)
+                )
+            }
+            enter + fadeIn(tween(180)) togetherWith exit + fadeOut(tween(130))
+        },
+        label = "secondary-window-transition"
+    ) { sessionsVisible ->
+        if (sessionsVisible) {
+            SessionList(
+                sessions = state.sessions,
+                currentId = state.sessionId,
+                onOpen = onOpenSession,
+                onDelete = onDeleteSession,
+                modifier = Modifier.fillMaxSize().padding(8.dp)
+            )
+        } else {
+            SpaceArea(state, vm, onAskAi)
+        }
+    }
 }
 
 /** 窄屏的「聊天 / AI 空间」切换：一条分段控件，不再是两颗各自带描边的按钮。 */
