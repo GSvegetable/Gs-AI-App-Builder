@@ -202,7 +202,9 @@ private fun MainArea(
     if (wide) {
         var ratio by remember { mutableFloatStateOf(if (landscape) 0.45f else 0.58f) }
         if (landscape) {
-            Row(Modifier.fillMaxSize()) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val dragExtentPx = with(LocalDensity.current) { maxWidth.toPx() }
+                Row(Modifier.fillMaxSize()) {
                 PanelShell(
                     Modifier
                         .fillMaxHeight()
@@ -213,6 +215,7 @@ private fun MainArea(
                 }
                 SplitHandle(
                     horizontal = false,
+                    dragExtentPx = dragExtentPx,
                     onDelta = { fraction -> ratio = (ratio + fraction).coerceIn(0.28f, 0.72f) }
                 )
                 PanelShell(
@@ -231,9 +234,12 @@ private fun MainArea(
                         onAskAi = onAskAi
                     )
                 }
+                }
             }
         } else {
-            Column(Modifier.fillMaxSize()) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val dragExtentPx = with(LocalDensity.current) { maxHeight.toPx() }
+                Column(Modifier.fillMaxSize()) {
                 PanelShell(
                     Modifier
                         .fillMaxWidth()
@@ -244,6 +250,7 @@ private fun MainArea(
                 }
                 SplitHandle(
                     horizontal = true,
+                    dragExtentPx = dragExtentPx,
                     onDelta = { fraction -> ratio = (ratio + fraction).coerceIn(0.42f, 0.76f) }
                 )
                 PanelShell(
@@ -262,11 +269,14 @@ private fun MainArea(
                         onAskAi = onAskAi
                     )
                 }
+                }
             }
         }
     } else if (landscape) {
         var ratio by remember { mutableFloatStateOf(0.45f) }
-        Row(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val dragExtentPx = with(LocalDensity.current) { maxWidth.toPx() }
+            Row(Modifier.fillMaxSize()) {
             PanelShell(
                 Modifier
                     .fillMaxHeight()
@@ -277,6 +287,7 @@ private fun MainArea(
             }
             SplitHandle(
                 horizontal = false,
+                dragExtentPx = dragExtentPx,
                 onDelta = { fraction -> ratio = (ratio + fraction).coerceIn(0.25f, 0.75f) }
             )
             PanelShell(
@@ -286,6 +297,7 @@ private fun MainArea(
                     .padding(start = 5.dp)
             ) {
                 SpaceArea(state, vm, onAskAi)
+            }
             }
         }
     } else {
@@ -459,7 +471,7 @@ private fun RowScope.TabButton(text: String, active: Boolean, onClick: () -> Uni
 
 /** 拖动量按真实面板尺寸归一化，分隔线与手指位移保持 1:1。 */
 @Composable
-private fun SplitHandle(horizontal: Boolean, onDelta: (Float) -> Unit) {
+private fun SplitHandle(horizontal: Boolean, dragExtentPx: Float, onDelta: (Float) -> Unit) {
     var dragging by remember { mutableStateOf(false) }
     val handleColor by animateColorAsState(
         targetValue = if (dragging) Color.White else Hair,
@@ -486,8 +498,7 @@ private fun SplitHandle(horizontal: Boolean, onDelta: (Float) -> Unit) {
                         onDragCancel = { dragging = false }
                     ) { change, dragAmount ->
                         change.consume()
-                        val extent = size.height.coerceAtLeast(1).toFloat()
-                        onDelta(dragAmount / extent)
+                        onDelta(dragAmount / dragExtentPx.coerceAtLeast(1f))
                     }
                 } else {
                     detectHorizontalDragGestures(
@@ -496,8 +507,7 @@ private fun SplitHandle(horizontal: Boolean, onDelta: (Float) -> Unit) {
                         onDragCancel = { dragging = false }
                     ) { change, dragAmount ->
                         change.consume()
-                        val extent = size.width.coerceAtLeast(1).toFloat()
-                        onDelta(dragAmount / extent)
+                        onDelta(dragAmount / dragExtentPx.coerceAtLeast(1f))
                     }
                 }
             },
