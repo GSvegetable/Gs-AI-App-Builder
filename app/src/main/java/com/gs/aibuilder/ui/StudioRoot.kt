@@ -262,7 +262,7 @@ private fun MainArea(
                     SecondaryArea(
                         state = state,
                         vm = vm,
-                        showSessions = showSessions,
+                        showSessions = false,
                         horizontalMotion = false,
                         onOpenSession = onOpenSession,
                         onDeleteSession = onDeleteSession,
