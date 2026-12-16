@@ -1,9 +1,17 @@
 package com.gs.aibuilder.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -127,8 +135,8 @@ fun StudioRoot() {
 
             AnimatedVisibility(
                 visible = !wide && showSessions,
-                enter = fadeIn(tween(140)),
-                exit = fadeOut(tween(100))
+                enter = slideInHorizontally(initialOffsetX = { it / 5 }, animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f)) + fadeIn(tween(180)),
+                exit = slideOutHorizontally(targetOffsetX = { it / 5 }, animationSpec = tween(150)) + fadeOut(tween(120))
             ) {
                 Row(Modifier.fillMaxSize()) {
                     Spacer(Modifier.width(DrawerOffset))
@@ -218,10 +226,27 @@ private fun MainArea(
                     .weight(1f)
                     .fillMaxWidth()
             ) {
-                if (tab == StudioTab.CHAT) {
-                    ChatArea(state, vm, onTab, onAskAi, onOpenSettings)
-                } else {
-                    SpaceArea(state, vm, onAskAi)
+                AnimatedContent(
+                    targetState = tab,
+                    transitionSpec = {
+                        val forward = targetState == StudioTab.SPACE
+                        val enter = slideInVertically(
+                            initialOffsetY = { if (forward) it / 14 else -it / 14 },
+                            animationSpec = spring(dampingRatio = 0.9f, stiffness = 380f)
+                        ) + fadeIn(tween(180))
+                        val exit = slideOutVertically(
+                            targetOffsetY = { if (forward) -it / 18 else it / 18 },
+                            animationSpec = tween(150)
+                        ) + fadeOut(tween(120))
+                        enter togetherWith exit
+                    },
+                    label = "studio-tab-transition"
+                ) { target ->
+                    if (target == StudioTab.CHAT) {
+                        ChatArea(state, vm, onTab, onAskAi, onOpenSettings)
+                    } else {
+                        SpaceArea(state, vm, onAskAi)
+                    }
                 }
             }
         }
