@@ -23,16 +23,16 @@ import androidx.compose.ui.unit.sp
  * 视觉基调：午夜深蓝底色、蓝灰层次与冷调亮蓝强调色。
  * 不用渐变、不用玻璃拟态，层次靠留白和细线拉开。
  */
-val Ink = Color(0xFF0B192B)
-val InkDeep = Color(0xFF071426)
-val Panel = Color(0xFF10243B)
-val PanelHi = Color(0xFF19324F)
-val Hair = Color(0xFF2B4563)
-val Text = Color(0xFFEAF1FA)
-val TextDim = Color(0xFFA6B6CA)
-val TextFaint = Color(0xFF7187A2)
-val Accent = Color(0xFF8AB8F0)
-val AccentSoft = Color(0xFF1C3B5E)
+val Ink = Color(0xFF171716)
+val InkDeep = Color(0xFF10100F)
+val Panel = Color(0xFF1E1E1C)
+val PanelHi = Color(0xFF292927)
+val Hair = Color(0xFF3B3A36)
+val Text = Color(0xFFEDEBE6)
+val TextDim = Color(0xFFA6A39B)
+val TextFaint = Color(0xFF77746D)
+val Accent = Color(0xFF315F9B)
+val AccentSoft = Color(0xFF202D40)
 val Sage = Color(0xFF86B99C)
 val Clay = Color(0xFFE28C91)
 
