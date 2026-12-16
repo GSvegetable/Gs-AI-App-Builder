@@ -2,6 +2,8 @@ package com.gs.aibuilder.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -38,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -99,12 +102,8 @@ fun StudioRoot() {
                         showSessions = wide
                     },
                     onSessions = {
-                        if (wide) {
-                            showSessions = true
-                        } else {
-                            showSessions = !showSessions
-                            if (showSessions) tab = StudioTab.CHAT
-                        }
+                        showSessions = !showSessions
+                        if (showSessions) tab = StudioTab.CHAT
                     },
                     onSpace = {
                         tab = StudioTab.SPACE
@@ -136,7 +135,7 @@ fun StudioRoot() {
             }
 
             AnimatedVisibility(
-                visible = !wide && showSessions,
+                visible = showSessions,
                 enter = slideInHorizontally(initialOffsetX = { it / 5 }, animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f)) + fadeIn(tween(180)),
                 exit = slideOutHorizontally(targetOffsetX = { it / 5 }, animationSpec = tween(150)) + fadeOut(tween(120))
             ) {
@@ -146,7 +145,7 @@ fun StudioRoot() {
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .background(Color(0xCC141312))
+                            .background(Color(0xCC071426))
                             .clickable { showSessions = false }
                     ) {
                         SessionList(
@@ -214,7 +213,7 @@ private fun MainArea(
                 }
                 SplitHandle(
                     horizontal = false,
-                    onDelta = { delta -> ratio = (ratio + delta * 0.002f).coerceIn(0.28f, 0.72f) }
+                    onDelta = { fraction -> ratio = (ratio + fraction).coerceIn(0.28f, 0.72f) }
                 )
                 PanelShell(
                     Modifier
@@ -225,7 +224,7 @@ private fun MainArea(
                     SecondaryArea(
                         state = state,
                         vm = vm,
-                        showSessions = showSessions,
+                        showSessions = false,
                         horizontalMotion = true,
                         onOpenSession = onOpenSession,
                         onDeleteSession = onDeleteSession,
@@ -245,7 +244,7 @@ private fun MainArea(
                 }
                 SplitHandle(
                     horizontal = true,
-                    onDelta = { delta -> ratio = (ratio + delta * 0.002f).coerceIn(0.42f, 0.76f) }
+                    onDelta = { fraction -> ratio = (ratio + fraction).coerceIn(0.42f, 0.76f) }
                 )
                 PanelShell(
                     Modifier
@@ -265,7 +264,7 @@ private fun MainArea(
                 }
             }
         }
-    } else if (landscape && !showSessions) {
+    } else if (landscape) {
         var ratio by remember { mutableFloatStateOf(0.45f) }
         Row(Modifier.fillMaxSize()) {
             PanelShell(
@@ -278,7 +277,7 @@ private fun MainArea(
             }
             SplitHandle(
                 horizontal = false,
-                onDelta = { delta -> ratio = (ratio + delta * 0.002f).coerceIn(0.25f, 0.75f) }
+                onDelta = { fraction -> ratio = (ratio + fraction).coerceIn(0.25f, 0.75f) }
             )
             PanelShell(
                 Modifier
@@ -288,10 +287,6 @@ private fun MainArea(
             ) {
                 SpaceArea(state, vm, onAskAi)
             }
-        }
-    } else if (landscape && showSessions) {
-        PanelShell(Modifier.fillMaxSize()) {
-            ChatArea(state, vm, onTab, onAskAi, onOpenSettings)
         }
     } else {
         Column(Modifier.fillMaxSize()) {
@@ -462,26 +457,47 @@ private fun RowScope.TabButton(text: String, active: Boolean, onClick: () -> Uni
     }
 }
 
-/** 横屏中间那条可拖的分隔条，中间有一小段把手，看得出能拖。 */
+/** 拖动量按真实面板尺寸归一化，分隔线与手指位移保持 1:1。 */
 @Composable
 private fun SplitHandle(horizontal: Boolean, onDelta: (Float) -> Unit) {
+    var dragging by remember { mutableStateOf(false) }
+    val handleColor by animateColorAsState(
+        targetValue = if (dragging) Color.White else Hair,
+        animationSpec = tween(120),
+        label = "split-handle-color"
+    )
+    val handleScale by animateFloatAsState(
+        targetValue = if (dragging) 1.22f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+        label = "split-handle-scale"
+    )
     Box(
         Modifier
             .then(
-                if (horizontal) Modifier.fillMaxWidth().height(10.dp)
-                else Modifier.fillMaxHeight().width(10.dp)
+                if (horizontal) Modifier.fillMaxWidth().height(16.dp)
+                else Modifier.fillMaxHeight().width(16.dp)
             )
             .background(InkDeep)
             .pointerInput(horizontal) {
                 if (horizontal) {
-                    detectVerticalDragGestures { change, dragAmount ->
+                    detectVerticalDragGestures(
+                        onDragStart = { dragging = true },
+                        onDragEnd = { dragging = false },
+                        onDragCancel = { dragging = false }
+                    ) { change, dragAmount ->
                         change.consume()
-                        onDelta(dragAmount)
+                        val extent = size.height.coerceAtLeast(1).toFloat()
+                        onDelta(dragAmount / extent)
                     }
                 } else {
-                    detectHorizontalDragGestures { change, dragAmount ->
+                    detectHorizontalDragGestures(
+                        onDragStart = { dragging = true },
+                        onDragEnd = { dragging = false },
+                        onDragCancel = { dragging = false }
+                    ) { change, dragAmount ->
                         change.consume()
-                        onDelta(dragAmount)
+                        val extent = size.width.coerceAtLeast(1).toFloat()
+                        onDelta(dragAmount / extent)
                     }
                 }
             },
@@ -489,11 +505,15 @@ private fun SplitHandle(horizontal: Boolean, onDelta: (Float) -> Unit) {
     ) {
         Box(
             Modifier
+                .graphicsLayer {
+                    scaleX = handleScale
+                    scaleY = handleScale
+                }
                 .then(
                     if (horizontal) Modifier.width(36.dp).height(3.dp)
                     else Modifier.width(3.dp).height(36.dp)
                 )
-                .background(Hair, RoundedCornerShape(2.dp))
+                .background(handleColor, RoundedCornerShape(2.dp))
         )
     }
 }
