@@ -111,7 +111,9 @@ data class ShapeBlock(
     val kind: ShapeKind,
     val tone: Tone,
     val caption: String = "",
-    /** 模型给的图元（最多 8 个，0..1）；空表 = 没有图元，按文字卡渲染，不画占位图 */
+    /** 模型直接写的 SVG 线稿（viewBox 0 0 100 100，白名单元素）；空串 = 没有线稿，按文字卡渲染 */
+    val svg: String = "",
+    /** 旧版图元（最多 24 个，0..1）：SVG 没写时作兜底 */
     val prims: List<ShapePrim> = emptyList()
 ) : Block
 

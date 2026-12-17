@@ -1,22 +1,26 @@
 package com.gs.aibuilder.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,90 +28,132 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.gs.aibuilder.core.model.Annotation
+import com.gs.aibuilder.core.model.Choice
+import com.gs.aibuilder.core.model.NormRect
+import com.gs.aibuilder.core.model.Role
 import com.gs.aibuilder.core.model.SessionSummary
 import com.gs.aibuilder.core.store.StudioState
 import com.gs.aibuilder.core.store.StudioViewModel
+import com.gs.aibuilder.ui.canvas.CanvasMode
 import com.gs.aibuilder.ui.canvas.CanvasPanel
-import com.gs.aibuilder.ui.chat.ChatPanel
+import com.gs.aibuilder.ui.canvas.modeHint
+import com.gs.aibuilder.ui.chat.TranscriptPanel
 import com.gs.aibuilder.ui.theme.Accent
 import com.gs.aibuilder.ui.theme.AccentGlow
 import com.gs.aibuilder.ui.theme.AccentSoft
 import com.gs.aibuilder.ui.theme.CanvasBase
 import com.gs.aibuilder.ui.theme.Hair
+import com.gs.aibuilder.ui.theme.IconArrowUp
+import com.gs.aibuilder.ui.theme.IconClose
+import com.gs.aibuilder.ui.theme.IconCrop
+import com.gs.aibuilder.ui.theme.IconCursor
 import com.gs.aibuilder.ui.theme.IconHistory
+import com.gs.aibuilder.ui.theme.IconMic
+import com.gs.aibuilder.ui.theme.IconNote
+import com.gs.aibuilder.ui.theme.IconPen
 import com.gs.aibuilder.ui.theme.IconPlus
+import com.gs.aibuilder.ui.theme.IconShape
+import com.gs.aibuilder.ui.theme.IconSliders
 import com.gs.aibuilder.ui.theme.Ink
 import com.gs.aibuilder.ui.theme.InkDeep
 import com.gs.aibuilder.ui.theme.Panel
+import com.gs.aibuilder.ui.theme.PanelHi
+import com.gs.aibuilder.ui.theme.Text
 import com.gs.aibuilder.ui.theme.TextDim
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import kotlin.math.abs
+import com.gs.aibuilder.ui.theme.TextFaint
+import kotlinx.coroutines.delay
+import java.util.UUID
+
+private enum class BottomMenu { NONE, TOOLS, BLOCK_ACTIONS }
+
+private data class PendingMark(
+    val blockId: String,
+    val blockLabel: String,
+    val rect: NormRect
+)
 
 /**
- * 分隔条的三档：偏左 / 均衡 / 偏右。
- * 拖到附近会被吸过去，松手再补一段带阻尼的动画，不会生硬卡死。
- */
-private val SnapRatios = listOf(0.38f, 0.5f, 0.62f)
-
-private fun nearestSnap(value: Float): Float =
-    SnapRatios.minByOrNull { abs(it - value) } ?: value
-
-/** 磁吸：离档位越近拉得越狠，但不会越过档位。 */
-private fun magnet(raw: Float): Float {
-    val near = nearestSnap(raw)
-    val dist = abs(near - raw)
-    val pull = ((0.035f - dist) / 0.035f).coerceIn(0f, 1f) * 0.9f
-    return raw + (near - raw) * pull
-}
-
-/**
- * 工作台：进来就是「对话 + AI 空间」两块并排，中间一条可拖的分隔。
- * 没有左侧常驻导航，没有标题栏，没有教学引导。
+ * 全屏画布工作台。
+ *
+ * 屏幕只有画布；对话降级成叠在画布上的浮层：底部输入栏常驻，
+ * AI 回复是一小段会淡出的浮字，选项是输入栏上方两颗胶囊，上滑看完整对话。
  */
 @Composable
 fun StudioRoot() {
     val context = LocalContext.current
     val vm: StudioViewModel = viewModel(factory = StudioViewModel.factory(context))
     val state by vm.state.collectAsState()
-    val density = LocalDensity.current.density
-    SideEffect { vm.setDensity(density) }
 
     var showSessions by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
-    var focusChat by remember { mutableStateOf(0) }
+    var showTranscript by remember { mutableStateOf(false) }
+    var mode by remember { mutableStateOf(CanvasMode.SELECT) }
+    var selectedId by remember { mutableStateOf<String?>(null) }
+    var menu by remember { mutableStateOf(BottomMenu.NONE) }
+    var pendingMark by remember { mutableStateOf<PendingMark?>(null) }
+    var toastVisible by remember { mutableStateOf(false) }
+    var hint by remember { mutableStateOf<String?>(null) }
+    var input by remember { mutableStateOf("") }
 
-    // 对话区占多宽（0~1）。拖动时直接跟手，松手后补间到档位。
-    var ratio by remember { mutableFloatStateOf(0.5f) }
-    var releaseJob by remember { mutableStateOf<Job?>(null) }
-    val scope = rememberCoroutineScope()
+    val lastAgent = state.messages.lastOrNull { it.role == Role.AGENT && it.text.isNotBlank() }
+    val pendingChoices = if (!state.thinking && pendingMark == null && mode == CanvasMode.SELECT) {
+        lastAgent?.takeIf { it.choices.isNotEmpty() && it.picked.isEmpty() }?.choices
+    } else {
+        null
+    }
+
+    // 新回复落地：浮出来 5 秒，然后淡出，只留一条「最近一条」细条
+    LaunchedEffect(lastAgent?.id, state.thinking) {
+        if (state.thinking) {
+            toastVisible = false
+            return@LaunchedEffect
+        }
+        if (lastAgent != null) {
+            toastVisible = true
+            delay(5000)
+            toastVisible = false
+        }
+    }
+    LaunchedEffect(hint) {
+        if (hint != null) {
+            delay(1800)
+            hint = null
+        }
+    }
 
     Box(
         Modifier
@@ -115,106 +161,216 @@ fun StudioRoot() {
             .background(InkDeep)
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val totalWidth = with(LocalDensity.current) { maxWidth.toPx() }
+        // ── 满屏画布 ──
+        CanvasPanel(
+            state = state,
+            mode = mode,
+            selectedId = selectedId,
+            onSelect = { id ->
+                selectedId = id
+                if (id != null) menu = BottomMenu.NONE else if (menu == BottomMenu.BLOCK_ACTIONS) menu = BottomMenu.NONE
+            },
+            onMoveBlock = { id, dx, dy -> vm.moveBlock(id, dx, dy) },
+            onArrange = { vm.arrangeBlocks() },
+            onAddBlock = { vm.addBlock(it) },
+            onAddStroke = { vm.addStroke(it) },
+            onMark = { blockId, blockLabel, rect ->
+                pendingMark = PendingMark(blockId, blockLabel, rect)
+                menu = BottomMenu.NONE
+            },
+            onLongPressEmpty = {
+                selectedId = null
+                menu = BottomMenu.TOOLS
+            },
+            onLongPressBlock = { id ->
+                selectedId = id
+                menu = BottomMenu.BLOCK_ACTIONS
+            },
+            modifier = Modifier.fillMaxSize()
+        )
 
-            Row(Modifier.fillMaxSize()) {
-                // ── 对话区 ──
-                Box(
-                    Modifier
-                        .weight(ratio)
-                        .fillMaxHeight()
-                        .background(Panel)
-                ) {
-                    ChatPanel(
-                        state = state,
-                        modelConnected = state.modelConnected,
-                        provider = state.provider,
-                        focusRequest = focusChat,
-                        onSend = { vm.send(it) },
-                        onPick = { id, label -> vm.pick(id, label) },
-                        onToggleProvider = { vm.toggleProvider() },
-                        onOpenSettings = { showSettings = true }
+        // ── 左上角：历史（时钟） ──
+        LineIconButton(
+            icon = { c -> IconHistory(Modifier.size(16.dp), color = c) },
+            onClick = { showSessions = true },
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(10.dp),
+            size = 36.dp,
+            background = Ink.copy(alpha = 0.72f),
+            borderColor = Hair,
+            tint = TextDim,
+            tag = "open-history"
+        )
+
+        // ── 底部浮层区（一次只浮一层） ──
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (hint != null) {
+                M3Text(
+                    hint ?: "",
+                    modifier = Modifier
+                        .padding(bottom = 8.dp)
+                        .background(Ink.copy(alpha = 0.9f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    color = TextDim,
+                    fontSize = 11.sp
+                )
+            }
+
+            // 回复浮层 / 最近一条（圈注或工具生效时让位）
+            if (pendingMark == null && mode == CanvasMode.SELECT && menu == BottomMenu.NONE && lastAgent != null) {
+                if (toastVisible && !showTranscript) {
+                    ReplyToast(
+                        text = lastAgent.text,
+                        canvasNote = lastAgent.canvasNote,
+                        onOpen = {
+                            toastVisible = false
+                            showTranscript = true
+                        },
+                        modifier = Modifier.padding(bottom = 8.dp)
                     )
-                    // 左上角只留一个入口：历史。要用的时候才呼出来。
-                    LineIconButton(
-                        icon = { c -> IconHistory(Modifier.size(16.dp), color = c) },
-                        onClick = { showSessions = true },
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(10.dp),
-                        size = 34.dp,
-                        background = Ink.copy(alpha = 0.72f),
-                        borderColor = Hair,
-                        tint = TextDim,
-                        tag = "open-history"
+                } else if (!showTranscript) {
+                    RecentBar(
+                        onClick = { showTranscript = true },
+                        modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
+            }
 
-                SplitHandle(
-                    totalWidth = totalWidth,
-                    ratio = ratio,
-                    onDrag = { v ->
-                        // 手指一动，之前那段吸附动画就作废
-                        releaseJob?.cancel()
-                        releaseJob = null
-                        ratio = v
-                    },
-                    onRelease = { target ->
-                        releaseJob?.cancel()
-                        releaseJob = scope.launch {
-                            val from = ratio
-                            val start = withFrameNanos { it }
-                            val duration = 320_000_000L
-                            while (true) {
-                                val now = withFrameNanos { it }
-                                val t = ((now - start).toFloat() / duration).coerceIn(0f, 1f)
-                                ratio = from + (target - from) * FastOutSlowInEasing.transform(t)
-                                if (t >= 1f) break
-                            }
+            // 选项胶囊
+            if (pendingChoices != null) {
+                ChoiceCapsules(
+                    choices = pendingChoices,
+                    enabled = !state.thinking,
+                    onPick = { label -> vm.pick(lastAgent?.id ?: "", label) },
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
+
+            // 工具托盘 / 块操作
+            when {
+                menu == BottomMenu.TOOLS -> {
+                    ToolPalette(
+                        mode = mode,
+                        onPick = { m ->
+                            mode = m
+                            menu = BottomMenu.NONE
+                        },
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                }
+                menu == BottomMenu.BLOCK_ACTIONS && selectedId != null -> {
+                    val target = state.blocks.firstOrNull { it.id == selectedId }
+                    BlockActions(
+                        label = target?.label?.ifBlank { "这块" } ?: "这块",
+                        onAnnotate = {
+                            mode = CanvasMode.RECT
+                            menu = BottomMenu.NONE
+                        },
+                        onDelete = {
+                            selectedId?.let { vm.removeBlock(it) }
+                            selectedId = null
+                            menu = BottomMenu.NONE
+                        },
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                }
+            }
+
+            // 底部一条：圈注条 / 工具条 / 输入栏
+            when {
+                pendingMark != null -> AnnotateBar(
+                    mark = pendingMark!!,
+                    onCancel = { pendingMark = null },
+                    onConfirm = { note ->
+                        val m = pendingMark
+                        if (m != null) {
+                            vm.annotate(
+                                Annotation(
+                                    id = UUID.randomUUID().toString(),
+                                    blockId = m.blockId,
+                                    blockLabel = m.blockLabel,
+                                    rect = m.rect,
+                                    note = note
+                                )
+                            )
                         }
-                    },
-                    onCycle = {
-                        val cur = ratio
-                        val idx = SnapRatios.indexOfFirst { abs(it - cur) < 0.02f }
-                        val next = if (idx < 0) 1 else (idx + 1) % SnapRatios.size
-                        releaseJob?.cancel()
-                        releaseJob = scope.launch {
-                            val from = ratio
-                            val start = withFrameNanos { it }
-                            val duration = 320_000_000L
-                            while (true) {
-                                val now = withFrameNanos { it }
-                                val t = ((now - start).toFloat() / duration).coerceIn(0f, 1f)
-                                ratio = from + (SnapRatios[next] - from) * FastOutSlowInEasing.transform(t)
-                                if (t >= 1f) break
-                            }
-                        }
+                        pendingMark = null
+                        mode = CanvasMode.SELECT
+                        selectedId = null
                     }
                 )
+                mode != CanvasMode.SELECT -> ToolStrip(
+                    mode = mode,
+                    onExit = {
+                        mode = CanvasMode.SELECT
+                        selectedId = null
+                    }
+                )
+                else -> InputBar(
+                    value = input,
+                    thinking = state.thinking,
+                    onValueChange = { input = it },
+                    onSend = {
+                        if (input.isNotBlank()) {
+                            vm.send(input)
+                            input = ""
+                            menu = BottomMenu.NONE
+                            selectedId = null
+                        }
+                    },
+                    onMic = { hint = "语音输入还没接上" }
+                )
+            }
+        }
 
-                // ── AI 空间 ──
-                Box(
+        // ── 上滑：完整对话流 ──
+        AnimatedVisibility(
+            visible = showTranscript,
+            enter = fadeIn(tween(160)),
+            exit = fadeOut(tween(140)),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(InkDeep.copy(alpha = 0.55f))
+                    .clickable { showTranscript = false }
+            ) {
+                Column(
                     Modifier
-                        .weight(1f - ratio)
-                        .fillMaxHeight()
-                        .background(CanvasBase)
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.62f)
+                        .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+                        .background(Panel)
+                        .border(1.dp, Hair, RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+                        .pointerInput(Unit) { detectTapGestures { } }
                 ) {
-                    CanvasPanel(
-                        state = state,
-                        onAnnotate = { vm.annotate(it) },
-                        onClearAnnotation = { vm.clearAnnotation(it) },
-                        onMoveBlock = { id, dx, dy -> vm.moveBlock(id, dx, dy) },
-                        onArrange = { vm.arrangeBlocks() },
-                        onAddBlock = { vm.addBlock(it) },
-                        onAddStroke = { vm.addStroke(it) },
-                        onAskAi = { focusChat += 1 }
-                    )
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp, bottom = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            Modifier
+                                .size(36.dp, 4.dp)
+                                .background(Hair, RoundedCornerShape(2.dp))
+                        )
+                    }
+                    TranscriptPanel(state, Modifier.weight(1f))
                 }
             }
         }
 
-        // ── 历史对话：抽屉 ──
+        // ── 历史抽屉 ──
         HistoryDrawer(
             visible = showSessions,
             sessions = state.sessions,
@@ -222,11 +378,21 @@ fun StudioRoot() {
             onOpen = { id ->
                 vm.openSession(id)
                 showSessions = false
+                showTranscript = false
+                selectedId = null
+                menu = BottomMenu.NONE
             },
             onDelete = { vm.deleteSession(it) },
             onNew = {
                 vm.newSession()
                 showSessions = false
+                showTranscript = false
+                selectedId = null
+                menu = BottomMenu.NONE
+            },
+            onSettings = {
+                showSessions = false
+                showSettings = true
             },
             onDismiss = { showSessions = false }
         )
@@ -249,73 +415,375 @@ fun StudioRoot() {
     }
 }
 
-/**
- * 中间那条分隔线。
- *
- * 默认是几乎看不见的一根暗白线；手指按上去就变粗、提亮，松手复原。
- * 拖动实时跟手，靠近档位会被磁吸，松手补一段带阻尼的动画。
- */
+/** 回复浮层：一小段字，最多 3 行；点开/上滑看全文。 */
 @Composable
-private fun SplitHandle(
-    totalWidth: Float,
-    ratio: Float,
-    onDrag: (Float) -> Unit,
-    onRelease: (Float) -> Unit,
-    onCycle: () -> Unit
+private fun ReplyToast(
+    text: String,
+    canvasNote: String?,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    var pressed by remember { mutableStateOf(false) }
-    val ratioNow = rememberUpdatedState(ratio)
-    val glow by animateFloatAsState(
-        targetValue = if (pressed) 1f else 0.26f,
-        animationSpec = tween(150),
-        label = "handleGlow"
-    )
-    val thick by animateDpAsState(
-        targetValue = if (pressed) 3.5.dp else 1.5.dp,
-        animationSpec = tween(150),
-        label = "handleThick"
-    )
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Panel.copy(alpha = 0.95f))
+            .border(1.dp, Hair, RoundedCornerShape(16.dp))
+            .pointerInput(Unit) {
+                detectVerticalDragGestures { _, dragAmount ->
+                    if (dragAmount < -6f) onOpen()
+                }
+            }
+            .clickable { onOpen() }
+            .padding(horizontal = 14.dp, vertical = 11.dp)
+            .testTag("open-transcript")
+    ) {
+        M3Text(
+            text,
+            color = Text,
+            fontSize = 14.sp,
+            lineHeight = 21.sp,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (canvasNote != null) {
+                M3Text(
+                    "画布：" + canvasNote,
+                    modifier = Modifier.weight(1f),
+                    color = AccentGlow.copy(alpha = 0.8f),
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            M3Text("上滑看全文", color = TextFaint, fontSize = 10.sp)
+        }
+    }
+}
 
+/** 浮层淡出后留的一条窄条：点开看最近一条/完整对话。 */
+@Composable
+private fun RecentBar(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Panel.copy(alpha = 0.9f))
+            .border(1.dp, Hair, RoundedCornerShape(14.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .testTag("open-transcript")
+    ) {
+        M3Text("最近一条 · 上滑看全文", color = TextDim, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun ChoiceCapsules(
+    choices: List<Choice>,
+    enabled: Boolean,
+    onPick: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        choices.forEachIndexed { index, choice ->
+            val primary = index == 0
+            Box(
+                Modifier
+                    .weight(1f, fill = false)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (primary) Accent else Panel.copy(alpha = 0.94f))
+                    .border(1.dp, if (primary) Accent else Hair, RoundedCornerShape(16.dp))
+                    .clickable(enabled = enabled) { onPick(choice.label) }
+                    .padding(horizontal = 14.dp, vertical = 9.dp)
+            ) {
+                M3Text(
+                    choice.label,
+                    color = if (primary) Color(0xFFEAF0FA) else Text,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+/** 长按空白画布弹出的工具托盘。 */
+@Composable
+private fun ToolPalette(
+    mode: CanvasMode,
+    onPick: (CanvasMode) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier
+            .background(Panel.copy(alpha = 0.95f), RoundedCornerShape(16.dp))
+            .border(1.dp, Hair, RoundedCornerShape(16.dp))
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ToolChip(CanvasMode.SELECT, mode, onPick, "tool-select") { c -> IconCursor(Modifier.size(17.dp), color = c) }
+        ToolChip(CanvasMode.TEXT, mode, onPick, "tool-text") { c -> com.gs.aibuilder.ui.theme.IconText(Modifier.size(17.dp), color = c) }
+        ToolChip(CanvasMode.SHAPE, mode, onPick, "tool-shape") { c -> IconShape(Modifier.size(17.dp), color = c) }
+        ToolChip(CanvasMode.NOTE, mode, onPick, "tool-note") { c -> IconNote(Modifier.size(17.dp), color = c) }
+        ToolChip(CanvasMode.PEN, mode, onPick, "tool-pen") { c -> IconPen(Modifier.size(17.dp), color = c) }
+        ToolChip(CanvasMode.RECT, mode, onPick, "tool-rect") { c -> IconCrop(Modifier.size(17.dp), color = c) }
+    }
+}
+
+@Composable
+private fun ToolChip(
+    item: CanvasMode,
+    mode: CanvasMode,
+    onPick: (CanvasMode) -> Unit,
+    tag: String,
+    icon: @Composable (Color) -> Unit
+) {
+    LineIconButton(
+        icon = icon,
+        onClick = { onPick(item) },
+        size = 36.dp,
+        active = mode == item,
+        tint = TextDim,
+        activeTint = AccentGlow,
+        background = if (mode == item) AccentSoft else Color.Transparent,
+        borderColor = if (mode == item) Accent.copy(alpha = 0.45f) else Color.Transparent,
+        tag = tag
+    )
+}
+
+/** 长按一个块：圈这块 / 删掉。 */
+@Composable
+private fun BlockActions(
+    label: String,
+    onAnnotate: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier
+            .background(Panel.copy(alpha = 0.96f), RoundedCornerShape(16.dp))
+            .border(1.dp, Hair, RoundedCornerShape(16.dp))
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        M3Text(
+            label,
+            modifier = Modifier.padding(horizontal = 8.dp).widthIn(max = 140.dp),
+            color = TextDim,
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        ActionChip("圈这块", AccentGlow, onAnnotate, "block-annotate")
+        Spacer(Modifier.width(6.dp))
+        ActionChip("删掉", Color(0xFFA8747A), onDelete, "block-delete")
+    }
+}
+
+@Composable
+private fun ActionChip(text: String, color: Color, onClick: () -> Unit, tag: String) {
     Box(
         Modifier
-            .width(20.dp)
-            .fillMaxHeight()
-            .pointerInput(totalWidth) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    pressed = true
-                    val startRatio = ratioNow.value
-                    var moved = false
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (change.changedToUpIgnoreConsumed()) break
-                        val dx = change.position.x - down.position.x
-                        if (!moved && abs(dx) > 4.dp.toPx()) moved = true
-                        if (moved) {
-                            change.consume()
-                            val raw = (startRatio + dx / totalWidth).coerceIn(0.24f, 0.78f)
-                            onDrag(magnet(raw))
-                        }
-                    }
-                    pressed = false
-                    if (moved) onRelease(nearestSnap(ratioNow.value)) else onCycle()
-                }
-            },
-        contentAlignment = Alignment.Center
+            .clip(RoundedCornerShape(10.dp))
+            .border(1.dp, Hair, RoundedCornerShape(10.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 7.dp)
+            .testTag(tag)
     ) {
-        Box(
-            Modifier
-                .width(thick)
-                .fillMaxHeight(0.34f)
-                .background(Color.White.copy(alpha = glow), RoundedCornerShape(2.dp))
+        M3Text(text, color = color, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** 工具生效时替换输入栏的细工具条。 */
+@Composable
+private fun ToolStrip(mode: CanvasMode, onExit: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Panel.copy(alpha = 0.96f), RoundedCornerShape(14.dp))
+            .border(1.dp, Accent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        M3Text(
+            mode.label + modeHint(mode),
+            modifier = Modifier.weight(1f),
+            color = TextDim,
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        LineIconButton(
+            icon = { c -> IconClose(Modifier.size(13.dp), color = c) },
+            onClick = onExit,
+            size = 30.dp,
+            tint = TextDim,
+            activeTint = AccentGlow,
+            tag = "tool-exit"
         )
     }
 }
 
+/** 圈注条：替换输入栏，写着圈在哪、想怎么改。 */
+@Composable
+private fun AnnotateBar(mark: PendingMark, onCancel: () -> Unit, onConfirm: (String) -> Unit) {
+    var note by remember { mutableStateOf("") }
+    val presets = listOf("太空了", "再简洁点", "换成暖色", "这块不要了")
+    val canSend = note.isNotBlank()
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Panel, RoundedCornerShape(14.dp))
+            .border(1.dp, Accent.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+            .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            M3Text(
+                "圈注 · " + mark.blockLabel.ifBlank { "这块" },
+                modifier = Modifier.weight(1f),
+                color = AccentGlow,
+                fontSize = 11.sp
+            )
+            LineIconButton(
+                icon = { c -> IconClose(Modifier.size(12.dp), color = c) },
+                onClick = onCancel,
+                size = 26.dp,
+                tint = TextFaint,
+                tag = "annotate-cancel"
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            presets.forEach { preset ->
+                val chosen = note == preset
+                Box(
+                    Modifier
+                        .background(if (chosen) AccentSoft else PanelHi, RoundedCornerShape(9.dp))
+                        .border(1.dp, if (chosen) Accent else Hair, RoundedCornerShape(9.dp))
+                        .clickable { note = preset }
+                        .padding(horizontal = 9.dp, vertical = 5.dp)
+                ) {
+                    M3Text(preset, fontSize = 11.sp, color = if (chosen) AccentGlow else TextDim)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                if (note.isEmpty()) {
+                    M3Text("写一句，比如：这里太空了", color = TextFaint, fontSize = 12.sp)
+                }
+                BasicTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    textStyle = TextStyle(fontSize = 13.sp, color = Text),
+                    modifier = Modifier.fillMaxWidth().testTag("annotate-input"),
+                    cursorBrush = SolidColor(AccentGlow)
+                )
+            }
+            LineIconButton(
+                icon = { c -> IconArrowUp(Modifier.size(15.dp), color = c) },
+                onClick = { onConfirm(note.trim()) },
+                enabled = canSend,
+                size = 32.dp,
+                tint = Color(0xFFEAF0FA),
+                activeTint = InkDeep,
+                background = if (canSend) Accent else PanelHi,
+                borderColor = if (canSend) Accent else Hair,
+                shape = RoundedCornerShape(12.dp),
+                tag = "annotate-send"
+            )
+        }
+    }
+}
+
+/** 底部输入栏：文字输入 + 麦克风（有字时变发送）。 */
+@Composable
+private fun InputBar(
+    value: String,
+    thinking: Boolean,
+    onValueChange: (String) -> Unit,
+    onSend: () -> Unit,
+    onMic: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val canSend = value.isNotBlank()
+    val breath by rememberInfiniteTransition(label = "thinkingBorder").animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.75f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "breath"
+    )
+    val borderColor = when {
+        thinking -> AccentGlow.copy(alpha = breath)
+        focused -> Accent.copy(alpha = 0.55f)
+        else -> Hair
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Panel.copy(alpha = 0.96f), RoundedCornerShape(14.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(14.dp))
+            .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.weight(1f)) {
+            if (value.isEmpty()) {
+                M3Text("说说你的念头…", color = TextFaint, fontSize = 14.sp)
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                maxLines = 4,
+                textStyle = TextStyle(fontSize = 14.sp, lineHeight = 21.sp, color = Text),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { focused = it.isFocused }
+                    .testTag("chat-input"),
+                cursorBrush = SolidColor(AccentGlow)
+            )
+        }
+        if (canSend) {
+            LineIconButton(
+                icon = { c -> IconArrowUp(Modifier.size(16.dp), color = c) },
+                onClick = onSend,
+                size = 34.dp,
+                tint = Color(0xFFEAF0FA),
+                activeTint = InkDeep,
+                background = Accent,
+                borderColor = Accent,
+                shape = RoundedCornerShape(12.dp),
+                tag = "chat-send"
+            )
+        } else {
+            LineIconButton(
+                icon = { c -> IconMic(Modifier.size(18.dp), color = c) },
+                onClick = onMic,
+                size = 34.dp,
+                tint = TextDim,
+                activeTint = AccentGlow,
+                tag = "chat-mic"
+            )
+        }
+    }
+}
+
 /**
- * 历史对话抽屉：从左边滑出来，盖在对话区上面，不用时收走，不占画布宽度。
- * 新建会话的入口放在抽屉右下角。
+ * 历史对话抽屉：从左边滑出来，盖在画布上，不用时收走。
+ * 新建会话在抽屉右下角，设置在抽屉标题栏右上角。
  */
 @Composable
 private fun HistoryDrawer(
@@ -325,6 +793,7 @@ private fun HistoryDrawer(
     onOpen: (String) -> Unit,
     onDelete: (String) -> Unit,
     onNew: () -> Unit,
+    onSettings: () -> Unit,
     onDismiss: () -> Unit
 ) {
     Box(Modifier.fillMaxSize()) {
@@ -353,11 +822,7 @@ private fun HistoryDrawer(
                     .width(296.dp)
                     .fillMaxHeight()
                     .background(Panel)
-                    .border(
-                        1.dp,
-                        Hair,
-                        RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp)
-                    )
+                    .border(1.dp, Hair, RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp))
             ) {
                 Column(Modifier.fillMaxSize()) {
                     SessionList(
@@ -365,9 +830,9 @@ private fun HistoryDrawer(
                         currentId = currentId,
                         onOpen = onOpen,
                         onDelete = onDelete,
+                        onSettings = onSettings,
                         modifier = Modifier.weight(1f)
                     )
-                    // 新建会话：抽屉右下角
                     Box(
                         Modifier
                             .fillMaxWidth()

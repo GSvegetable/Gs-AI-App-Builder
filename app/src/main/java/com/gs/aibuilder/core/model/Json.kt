@@ -20,6 +20,7 @@ object ModelJson {
             is PaletteBlock -> o.put("type", "palette").put("caption", block.caption).put("colors", JSONArray(block.colors))
             is BulletsBlock -> o.put("type", "bullets").put("items", JSONArray(block.items))
             is ShapeBlock -> o.put("type", "shape").put("shape", block.kind.name).put("tone", block.tone.name).put("caption", block.caption)
+                .put("svg", block.svg)
                 .put("prims", primsToJson(block.prims))
         }
         return o
@@ -61,7 +62,8 @@ object ModelJson {
                 shapeKindOf(o.optString("shape")),
                 toneOf(o.optString("tone")),
                 o.optString("caption"),
-                primsFromJson(o.optJSONArray("prims"))
+                svg = o.optString("svg"),
+                prims = primsFromJson(o.optJSONArray("prims"))
             )
             else -> TextBlock(id, label, frame, o.optString("body"))
         }

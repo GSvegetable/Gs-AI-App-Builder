@@ -1,5 +1,8 @@
 package com.gs.aibuilder.ui.canvas
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -11,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -134,22 +138,19 @@ enum class CanvasMode(val label: String) {
     RECT("圈选")
 }
 
-private data class PendingMark(
-    val blockId: String,
-    val blockLabel: String,
-    val rect: NormRect
-)
-
 @Composable
 fun CanvasPanel(
     state: StudioState,
-    onAnnotate: (Annotation) -> Unit,
-    onClearAnnotation: (String) -> Unit,
+    mode: CanvasMode,
+    selectedId: String?,
+    onSelect: (String?) -> Unit,
     onMoveBlock: (String, Float, Float) -> Unit,
     onArrange: () -> Unit,
     onAddBlock: (Block) -> Unit,
     onAddStroke: (FreehandStroke) -> Unit,
-    onAskAi: () -> Unit,
+    onMark: (String, String, NormRect) -> Unit,
+    onLongPressEmpty: () -> Unit,
+    onLongPressBlock: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -163,8 +164,6 @@ fun CanvasPanel(
     val pending = remember { mutableStateMapOf<String, Offset>() }
     // 手势协程不随重组重启，用 rememberUpdatedState 拿最新的块列表
     val blocksNow by rememberUpdatedState(state.blocks)
-    var mode by remember { mutableStateOf(CanvasMode.SELECT) }
-    var pendingMark by remember { mutableStateOf<PendingMark?>(null) }
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     var inertiaJob by remember { mutableStateOf<Job?>(null) }
 
@@ -187,69 +186,15 @@ fun CanvasPanel(
     fun blockOrigin(block: Block): Offset =
         pending[block.id] ?: Offset(block.frame.x, block.frame.y)
 
-    BoxWithConstraints(
+    Box(
         modifier
             .fillMaxSize()
             .background(CanvasBase)
+            .clipToBounds()
     ) {
-    // 窄面板（手机竖屏）里工具栏要换行，提示也要收短
-    val compact = maxWidth < 320.dp
-    Column(Modifier.fillMaxSize()) {
-        // 顶部只有一行功能条：条目、圈注，加最右边的归位。没有标题。
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .background(CanvasBase)
-                .padding(start = 12.dp, end = 10.dp, top = 8.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (state.spec.isNotEmpty()) {
-                SpecStrip(state.spec)
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
-            LineIconButton(
-                icon = { c -> IconCrosshair(Modifier.size(16.dp), color = c) },
-                onClick = {
-                    // 归位：有内容就回到内容中心，没内容就回到原点
-                    val target = if (state.blocks.isEmpty()) {
-                        Offset.Zero
-                    } else {
-                        val n = state.blocks.size
-                        val cx = state.blocks.fold(0f) { acc, b -> acc + b.frame.x + b.frame.w / 2f } / n
-                        val cy = state.blocks.fold(0f) { acc, b -> acc + b.frame.y + b.frame.h / 2f } / n
-                        Offset(
-                            viewport.width / 2f - cx * density.density,
-                            viewport.height / 2f - cy * density.density
-                        )
-                    }
-                    animateView(scope, pan, zoom, target, 1f)
-                },
-                size = 32.dp,
-                tint = TextDim,
-                activeTint = AccentGlow,
-                tag = "canvas-reset"
-            )
-            Spacer(Modifier.width(6.dp))
-            LineIconButton(
-                icon = { c -> IconExpand(Modifier.size(15.dp), color = c) },
-                onClick = onArrange,
-                size = 32.dp,
-                tint = TextDim,
-                activeTint = AccentGlow,
-                tag = "canvas-arrange"
-            )
-        }
-
-        if (state.annotations.isNotEmpty()) {
-            AnnotationStrip(state.annotations, onClearAnnotation)
-        }
-
         Box(
             Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .clipToBounds()
+                .fillMaxSize()
                 .onSizeChanged { viewport = it }
         ) {
             // 手势层放在块的外面：块是它的子节点，块先拿事件，空白处的平移才轮到这里。
@@ -444,7 +389,7 @@ fun CanvasPanel(
                     }
                 }
 
-                // 想法地图：有 parent 的条目，从父条目的卡片拉一条细线连过来
+                // 想法地图：有 parent 的条目，用一条细曲线把两条文字连起来
                 if (state.spec.any { it.parent != null }) {
                     Canvas(Modifier.fillMaxSize()) {
                         val z = zoom.floatValue
@@ -465,12 +410,18 @@ fun CanvasPanel(
                             val parentItem = state.spec.firstOrNull { it.id == pid }
                                 ?: state.spec.firstOrNull { it.blockId == pid }
                             val to = centerOf(parentItem?.blockId ?: pid) ?: return@forEach
-                            drawLine(
-                                color = AccentGlow.copy(alpha = 0.32f),
-                                start = to,
-                                end = from,
-                                strokeWidth = 1.3f * d,
-                                cap = androidx.compose.ui.graphics.StrokeCap.Round
+                            val mid = (from + to) / 2f
+                            val v = to - from
+                            // 控制点往法线偏一点，出来是一条轻微外弯的细曲线
+                            val ctrl = mid + Offset(-v.y, v.x) * 0.16f
+                            val curve = Path().apply {
+                                moveTo(to.x, to.y)
+                                quadraticTo(ctrl.x, ctrl.y, from.x, from.y)
+                            }
+                            drawPath(
+                                path = curve,
+                                color = AccentGlow.copy(alpha = 0.24f),
+                                style = Stroke(width = 1.05f * d, cap = androidx.compose.ui.graphics.StrokeCap.Round)
                             )
                         }
                     }
@@ -483,6 +434,7 @@ fun CanvasPanel(
                         status = state.spec.firstOrNull { it.blockId == block.id }?.status
                             ?: SpecStatus.FIXED,
                         mode = mode,
+                        selected = selectedId == block.id,
                         pan = pan.value,
                         zoom = zoom.floatValue,
                         override = pending[block.id],
@@ -497,52 +449,63 @@ fun CanvasPanel(
                                 onMoveBlock(block.id, dx, dy)
                             }
                         },
-                        onMark = { rect ->
-                            pendingMark = PendingMark(block.id, block.label, rect)
-                        }
+                        onTap = { onSelect(block.id) },
+                        onLongPress = { onLongPressBlock(block.id) },
+                        onMark = { rect -> onMark(block.id, block.label, rect) }
                     )
                 }
             }
 
-            // 右下角：当前模式的说明（图标本身不带文字，这里补一句）
-            androidx.compose.material3.Text(
-                if (compact) mode.label else mode.label + modeHint(mode),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(12.dp)
-                    .background(Ink.copy(alpha = 0.8f), RoundedCornerShape(9.dp))
-                    .padding(horizontal = 9.dp, vertical = 5.dp),
-                color = TextDim,
-                fontWeight = FontWeight.Medium,
-                fontSize = 10.sp
-            )
         }
 
-        ToolBar(
-            mode = mode,
-            onSelect = { mode = it },
-            onAskAi = onAskAi
-        )
-    }
-    }
-
-    pendingMark?.let { mark ->
-        MarkDialog(
-            mark = mark,
-            onDismiss = { pendingMark = null },
-            onConfirm = { note ->
-                onAnnotate(
-                    Annotation(
-                        id = UUID.randomUUID().toString(),
-                        blockId = mark.blockId,
-                        blockLabel = mark.blockLabel,
-                        rect = mark.rect,
-                        note = note
-                    )
+        // 右上角：有内容才淡入的归位 / 整理（空画布上什么都不摆）
+        AnimatedVisibility(
+            visible = state.blocks.isNotEmpty(),
+            enter = fadeIn(tween(200)),
+            exit = fadeOut(tween(150)),
+            modifier = Modifier.align(Alignment.TopEnd)
+        ) {
+            Row(
+                Modifier.padding(top = 8.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LineIconButton(
+                    icon = { c -> IconCrosshair(Modifier.size(16.dp), color = c) },
+                    onClick = {
+                        // 归位：有内容就回到内容中心，没内容就回到原点
+                        val target = if (state.blocks.isEmpty()) {
+                            Offset.Zero
+                        } else {
+                            val n = state.blocks.size
+                            val cx = state.blocks.fold(0f) { acc, b -> acc + b.frame.x + b.frame.w / 2f } / n
+                            val cy = state.blocks.fold(0f) { acc, b -> acc + b.frame.y + b.frame.h / 2f } / n
+                            Offset(
+                                viewport.width / 2f - cx * density.density,
+                                viewport.height / 2f - cy * density.density
+                            )
+                        }
+                        animateView(scope, pan, zoom, target, 1f)
+                    },
+                    size = 34.dp,
+                    tint = TextDim,
+                    activeTint = AccentGlow,
+                    background = Ink.copy(alpha = 0.55f),
+                    borderColor = Hair,
+                    tag = "canvas-reset"
                 )
-                pendingMark = null
+                Spacer(Modifier.width(6.dp))
+                LineIconButton(
+                    icon = { c -> IconExpand(Modifier.size(15.dp), color = c) },
+                    onClick = onArrange,
+                    size = 34.dp,
+                    tint = TextDim,
+                    activeTint = AccentGlow,
+                    background = Ink.copy(alpha = 0.55f),
+                    borderColor = Hair,
+                    tag = "canvas-arrange"
+                )
             }
-        )
+        }
     }
 }
 
@@ -589,7 +552,7 @@ private fun animateView(
     }
 }
 
-private fun modeHint(mode: CanvasMode): String = when (mode) {
+internal fun modeHint(mode: CanvasMode): String = when (mode) {
     CanvasMode.SELECT -> " · 拖块挪位置，空白处拖动平移"
     CanvasMode.PAN -> " · 拖空白处平移"
     CanvasMode.TEXT -> " · 点一下放文字"
@@ -601,158 +564,6 @@ private fun modeHint(mode: CanvasMode): String = when (mode) {
 
 /** 工具条：一排代码画的线条图标，按下有回弹。 */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ToolBar(
-    mode: CanvasMode,
-    onSelect: (CanvasMode) -> Unit,
-    onAskAi: () -> Unit
-) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(bottom = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        // 面板窄的时候工具自动换行，八个都够得着
-        FlowRow(
-            modifier = Modifier
-                .widthIn(max = 460.dp)
-                .background(Panel.copy(alpha = 0.94f), RoundedCornerShape(16.dp))
-                .border(1.dp, Hair, RoundedCornerShape(16.dp))
-                .padding(horizontal = 5.dp, vertical = 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            ToolIcon(CanvasMode.SELECT, mode, onSelect) { c ->
-                IconCursor(Modifier.size(17.dp), color = c)
-            }
-            ToolIcon(CanvasMode.PAN, mode, onSelect) { c ->
-                IconMove(Modifier.size(17.dp), color = c)
-            }
-            ToolIcon(CanvasMode.TEXT, mode, onSelect) { c ->
-                IconText(Modifier.size(17.dp), color = c)
-            }
-            ToolIcon(CanvasMode.SHAPE, mode, onSelect) { c ->
-                IconShape(Modifier.size(17.dp), color = c)
-            }
-            ToolIcon(CanvasMode.NOTE, mode, onSelect) { c ->
-                IconNote(Modifier.size(17.dp), color = c)
-            }
-            ToolIcon(CanvasMode.PEN, mode, onSelect) { c ->
-                IconPen(Modifier.size(17.dp), color = c)
-            }
-            ToolIcon(CanvasMode.RECT, mode, onSelect) { c ->
-                IconCrop(Modifier.size(17.dp), color = c)
-            }
-            LineIconButton(
-                icon = { c -> IconSpark(Modifier.size(16.dp), color = c) },
-                onClick = onAskAi,
-                size = 34.dp,
-                tint = AccentGlow.copy(alpha = 0.85f),
-                activeTint = AccentGlow,
-                tag = "tool-ask"
-            )
-        }
-    }
-}
-
-@Composable
-private fun ToolIcon(
-    item: CanvasMode,
-    mode: CanvasMode,
-    onSelect: (CanvasMode) -> Unit,
-    icon: @Composable (Color) -> Unit
-) {
-    LineIconButton(
-        icon = icon,
-        onClick = { onSelect(item) },
-        size = 34.dp,
-        active = mode == item,
-        tint = TextDim,
-        activeTint = AccentGlow,
-        background = if (mode == item) AccentSoft else Color.Transparent,
-        borderColor = if (mode == item) Accent.copy(alpha = 0.45f) else Color.Transparent,
-        tag = "tool-" + item.name.lowercase()
-    )
-}
-
-@Composable
-private fun RowScope.SpecStrip(spec: List<com.gs.aibuilder.core.model.SpecItem>) {
-    Row(
-        Modifier
-            .weight(1f)
-            .horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-            spec.forEach { item ->
-                val (bg, border, fg) = when (item.status) {
-                    com.gs.aibuilder.core.model.SpecStatus.FIXED -> Triple(PanelHi, Hair, Text)
-                    com.gs.aibuilder.core.model.SpecStatus.PENDING -> Triple(Color.Transparent, TextFaint, TextDim)
-                    com.gs.aibuilder.core.model.SpecStatus.REJECTED -> Triple(Color.Transparent, Color(0xFF3D4553), TextFaint)
-                }
-                Box(
-                    Modifier
-                        .padding(end = 6.dp)
-                        .background(bg, RoundedCornerShape(9.dp))
-                        .border(1.dp, border, RoundedCornerShape(9.dp))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    androidx.compose.material3.Text(
-                        item.text,
-                        color = fg,
-                        fontWeight = FontWeight.Normal,
-                        fontSize = 10.sp,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-}
-
-/** 圈注条：窄屏放不下时可以横向滑，单条过长就截断，点一下清掉这条。 */
-@Composable
-private fun AnnotationStrip(
-    annotations: List<Annotation>,
-    onClear: (String) -> Unit
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(AccentSoft)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Kicker("圈注 " + annotations.size, color = AccentGlow)
-        Spacer(Modifier.width(8.dp))
-        Row(
-            Modifier
-                .weight(1f)
-                .horizontalScroll(rememberScrollState()),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            annotations.takeLast(3).forEach { annotation ->
-                Box(
-                    Modifier
-                        .padding(end = 6.dp)
-                        .background(Panel, RoundedCornerShape(9.dp))
-                        .border(1.dp, Hair, RoundedCornerShape(9.dp))
-                        .clickable { onClear(annotation.id) }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    androidx.compose.material3.Text(
-                        annotation.note.ifBlank { annotation.blockLabel },
-                        modifier = Modifier.widthIn(max = 180.dp),
-                        color = TextDim,
-                        fontWeight = FontWeight.Normal,
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-    }
-}
 
 /**
  * 画布上的一个块。
@@ -767,11 +578,14 @@ private fun BlockItem(
     annotations: List<Annotation>,
     status: SpecStatus,
     mode: CanvasMode,
+    selected: Boolean,
     pan: Offset,
     zoom: Float,
     override: Offset?,
     onDrag: (Float, Float) -> Unit,
     onDragEnd: (Float, Float) -> Unit,
+    onTap: () -> Unit,
+    onLongPress: () -> Unit,
     onMark: (NormRect) -> Unit
 ) {
     val density = LocalDensity.current
@@ -781,6 +595,8 @@ private fun BlockItem(
     val latestOnDrag by rememberUpdatedState(onDrag)
     val latestOnDragEnd by rememberUpdatedState(onDragEnd)
     val latestOnMark by rememberUpdatedState(onMark)
+    val latestOnTap by rememberUpdatedState(onTap)
+    val latestOnLongPress by rememberUpdatedState(onLongPress)
 
     val spec: AnimationSpec<Float> =
         if (override != null) snap<Float>() else tween<Float>(260, easing = FastOutSlowInEasing)
@@ -805,7 +621,22 @@ private fun BlockItem(
             }
             .size(block.frame.w.dp, block.frame.h.dp)
     ) {
-        BlockCard(block, status)
+        // 去卡片化：平时只有内容；选中或拖动时才套一圈淡框
+        if (selected || dragTotal != Offset.Zero) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.035f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx())
+                )
+                drawRoundRect(
+                    color = AccentGlow.copy(alpha = 0.42f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()),
+                    style = Stroke(width = 1.dp.toPx())
+                )
+            }
+        }
+
+        BlockView(block, status)
 
         Canvas(Modifier.fillMaxSize()) {
             annotations.forEach { annotation ->
@@ -878,6 +709,12 @@ private fun BlockItem(
             Box(
                 Modifier
                     .fillMaxSize()
+                    .pointerInput(block.id) {
+                        detectTapGestures(
+                            onTap = { latestOnTap() },
+                            onLongPress = { latestOnLongPress() }
+                        )
+                    }
                     .pointerInput(block.id, zoom) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
@@ -911,134 +748,6 @@ private fun BlockItem(
                         }
                     }
             )
-        }
-    }
-}
-
-/**
- * 圈注对话框。没写文字不让发（架构文档「批注校验」那条）：
- * 空白说明发给 AI 等于没说，所以确认键在没内容时熄灭。
- */
-@Composable
-private fun MarkDialog(
-    mark: PendingMark,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    var note by remember { mutableStateOf("") }
-    val canConfirm = note.isNotBlank()
-    val presets = listOf("太空了", "再简洁点", "换成暖色", "这块不要了")
-    Dialog(onDismissRequest = onDismiss) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .background(Panel, RoundedCornerShape(16.dp))
-                .border(1.dp, Hair, RoundedCornerShape(16.dp))
-                .padding(16.dp)
-        ) {
-            Column {
-                Kicker("圈注 · " + mark.blockLabel, color = AccentGlow)
-                Spacer(Modifier.height(8.dp))
-                androidx.compose.material3.Text(
-                    "你想让 AI 怎么改这块？",
-                    style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-                    color = Text
-                )
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    presets.forEach { preset ->
-                        val chosen = note == preset
-                        Box(
-                            Modifier
-                                .background(if (chosen) AccentSoft else PanelHi, RoundedCornerShape(9.dp))
-                                .border(1.dp, if (chosen) Accent else Hair, RoundedCornerShape(9.dp))
-                                .clickable { note = preset }
-                                .padding(horizontal = 9.dp, vertical = 6.dp)
-                        ) {
-                            androidx.compose.material3.Text(
-                                preset,
-                                fontWeight = FontWeight.Normal,
-                                fontSize = 11.sp,
-                                color = if (chosen) AccentGlow else TextDim
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 42.dp)
-                        .background(PanelHi, RoundedCornerShape(10.dp))
-                        .border(1.dp, Hair, RoundedCornerShape(10.dp))
-                        .padding(horizontal = 11.dp, vertical = 11.dp)
-                ) {
-                    if (note.isEmpty()) {
-                        androidx.compose.material3.Text(
-                            "写一句就行，比如：这里太空了",
-                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                            color = TextFaint
-                        )
-                    }
-                    BasicTextField(
-                        value = note,
-                        onValueChange = { note = it },
-                        textStyle = TextStyle(
-                            fontWeight = FontWeight.Normal,
-                            fontSize = 13.sp,
-                            color = Text
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                        cursorBrush = SolidColor(AccentGlow)
-                    )
-                }
-                if (!canConfirm) {
-                    Spacer(Modifier.height(6.dp))
-                    androidx.compose.material3.Text(
-                        "需要写一句说明，AI 才知道要怎么改。",
-                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                        color = TextFaint
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .heightIn(min = 42.dp)
-                            .background(PanelHi, RoundedCornerShape(10.dp))
-                            .border(1.dp, Hair, RoundedCornerShape(10.dp))
-                            .clickable { onDismiss() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        androidx.compose.material3.Text(
-                            "取消",
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 13.sp,
-                            color = TextDim
-                        )
-                    }
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .heightIn(min = 42.dp)
-                            .background(if (canConfirm) Accent else PanelHi, RoundedCornerShape(10.dp))
-                            .border(1.dp, if (canConfirm) Accent else Hair, RoundedCornerShape(10.dp))
-                            .clickable(enabled = canConfirm) { onConfirm(note.trim()) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        androidx.compose.material3.Text(
-                            "告诉 AI",
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 13.sp,
-                            color = if (canConfirm) Color(0xFFEAF0FA) else TextFaint
-                        )
-                    }
-                }
-            }
         }
     }
 }

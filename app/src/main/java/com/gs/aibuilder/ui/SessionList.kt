@@ -42,6 +42,7 @@ import com.gs.aibuilder.ui.theme.AccentGlow
 import com.gs.aibuilder.ui.theme.Hair
 import com.gs.aibuilder.ui.theme.IconClose
 import com.gs.aibuilder.ui.theme.IconSearch
+import com.gs.aibuilder.ui.theme.IconSliders
 import com.gs.aibuilder.ui.theme.IconTrash
 import com.gs.aibuilder.ui.theme.Panel
 import com.gs.aibuilder.ui.theme.PanelHi
@@ -59,7 +60,8 @@ fun SessionList(
     currentId: String,
     onOpen: (String) -> Unit,
     onDelete: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSettings: (() -> Unit)? = null
 ) {
     var query by remember { mutableStateOf("") }
     val filtered = remember(sessions, query) {
@@ -83,6 +85,17 @@ fun SessionList(
                     sessions.size.toString(),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextFaint
+                )
+            }
+            if (onSettings != null) {
+                Spacer(Modifier.width(8.dp))
+                LineIconButton(
+                    icon = { c -> IconSliders(Modifier.size(15.dp), color = c) },
+                    onClick = onSettings,
+                    size = 28.dp,
+                    tint = TextDim,
+                    activeTint = AccentGlow,
+                    tag = "open-settings"
                 )
             }
         }

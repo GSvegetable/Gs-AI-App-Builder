@@ -21,9 +21,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.Duration
 
-/**
- * 宽屏（平板）：左右两块并排（对话 + AI 空间），中间一条可拖的分隔。
- */
+/** 宽屏（平板）：同样是满屏画布 + 底部输入栏，不分屏。 */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [33], qualifiers = "w1280dp-h800dp-xhdpi")
@@ -63,7 +61,7 @@ class TabletLayoutTest {
 
         rule.onNodeWithTag("chat-input").performTextInput("我想设计一个插排，但没什么好想法")
         rule.onNodeWithTag("chat-send").performClick()
-        settle(3000)
+        settle(2500)
         shot("11-tablet-reply.png")
 
         rule.onNodeWithTag("open-history").performClick()

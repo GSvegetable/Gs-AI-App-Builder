@@ -4,12 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import com.gs.aibuilder.ui.StudioRoot
 import com.gs.aibuilder.ui.theme.StudioTheme
@@ -24,9 +22,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.Duration
 
-/**
- * 窄屏：左右两块并排（对话 + AI 空间），历史收在抽屉里。
- */
+/** 窄屏：满屏画布 + 底部输入栏 + 回复浮层 + 选项胶囊 + 上滑对话流。 */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [33], qualifiers = "w411dp-h891dp-xhdpi")
@@ -68,29 +64,26 @@ class StudioFlowTest {
 
         rule.onNodeWithTag("chat-input").performTextInput("我想设计一个插排，但没什么好想法")
         rule.onNodeWithTag("chat-send").performClick()
-        settle(3000)
+        settle(2500)
         rule.onNodeWithText("先把感觉摊开再说", substring = true).assertExists()
         shot("02-first-reply.png")
 
+        // 选项是输入栏上方的胶囊
         rule.onNodeWithText("更像一件工业产品").performClick()
-        settle(3000)
+        settle(2500)
         shot("03-after-choice.png")
 
-        rule.onNodeWithTag("chat-list").performScrollToNode(hasText("书桌 / 办公桌上"))
-        rule.waitForIdle()
         rule.onNodeWithText("书桌 / 办公桌上").performClick()
-        settle(3000)
+        settle(2500)
         shot("04-third-turn.png")
 
-        // AI 空间一直在右边，不用切页签
-        shot("05-ai-space.png")
-
-        rule.onNodeWithTag("tool-rect").performClick()
-        settle(600)
-        shot("06-annotate-mode.png")
+        // 上滑看全文（对话流）
+        rule.onNodeWithTag("open-transcript").performClick()
+        settle(500)
+        shot("05-transcript.png")
 
         rule.onNodeWithTag("open-history").performClick()
-        settle(600)
-        shot("07-history-drawer.png")
+        settle(500)
+        shot("06-history-drawer.png")
     }
 }
