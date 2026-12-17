@@ -282,7 +282,7 @@ class StudioViewModel(
                 )
             }
             val userReplies = snapshot.messages.count { it.role == Role.USER }
-            val extraSystem = if (userReplies == SUMMARY_ROUND) "\n\n" + CLOSING_SENTENCE else ""
+            val extraSystem = closingSystemFor(userReplies)
             val request = AgentRequest(
                 conversation = snapshot.messages,
                 blocks = snapshot.blocks,
@@ -327,7 +327,7 @@ class StudioViewModel(
             }
             val replacedIds = turn.replacedBlocks.map { it.id }.toSet()
             val merged = _state.value.blocks.filterNot { it.id in replacedIds } + turn.replacedBlocks + turn.newBlocks
-            val (spec, blocks) = mergeSpec(turn.specDeltas, merged)
+            val (spec, blocks) = mergeSpec(_state.value.spec, turn.specDeltas, merged)
             _state.update { st ->
                 st.copy(
                     messages = st.messages.map { m ->
@@ -349,41 +349,6 @@ class StudioViewModel(
             }
             persist()
         }
-    }
-
-    /**
-     * 合并模型给的条目增量：模型只报新增和状态变化，这里并进存量。
-     * 带 blockId 的更新那个块的状态；没带 blockId 的新建一个待定节点。
-     */
-    private fun mergeSpec(
-        deltas: List<SpecDelta>,
-        blocks: List<Block>
-    ): Pair<List<SpecItem>, List<Block>> {
-        if (deltas.isEmpty()) return _state.value.spec to blocks
-        val items = _state.value.spec.toMutableList()
-        var workingBlocks = blocks
-        deltas.forEach { delta ->
-            val bid = delta.blockId
-            if (bid != null) {
-                val index = items.indexOfFirst { it.blockId == bid }
-                if (index >= 0) {
-                    items[index] = items[index].copy(text = delta.text, status = delta.status)
-                } else {
-                    items.add(SpecItem(id = bid, text = delta.text, status = delta.status, blockId = bid))
-                }
-            } else {
-                val newId = "spec-" + UUID.randomUUID().toString().take(6)
-                val pendingBlock = TextBlock(
-                    id = newId,
-                    label = "待定",
-                    frame = Frame(24f, 24f + workingBlocks.size * 150f, 300f, 110f),
-                    body = delta.text
-                )
-                workingBlocks = workingBlocks + pendingBlock
-                items.add(SpecItem(id = newId, text = delta.text, status = delta.status, blockId = newId))
-            }
-        }
-        return items to workingBlocks
     }
 
     /** 白板上某个块的条目状态：没有条目就是已定。 */
@@ -425,6 +390,47 @@ class StudioViewModel(
         }
     }
 }
+
+/**
+ * 合并模型给的条目增量：模型只报新增和状态变化，这里并进存量。
+ * 带 blockId 的更新那个块的状态；没带 blockId 的新建一个待定节点。
+ *
+ * 抽成顶层函数是为了能单独测——模型增量合并是最容易悄悄坏掉的一步。
+ */
+internal fun mergeSpec(
+    existing: List<SpecItem>,
+    deltas: List<SpecDelta>,
+    blocks: List<Block>
+): Pair<List<SpecItem>, List<Block>> {
+    if (deltas.isEmpty()) return existing to blocks
+    val items = existing.toMutableList()
+    var workingBlocks = blocks
+    deltas.forEach { delta ->
+        val bid = delta.blockId
+        if (bid != null) {
+            val index = items.indexOfFirst { it.blockId == bid }
+            if (index >= 0) {
+                items[index] = items[index].copy(text = delta.text, status = delta.status)
+            } else {
+                items.add(SpecItem(id = bid, text = delta.text, status = delta.status, blockId = bid))
+            }
+        } else {
+            val newId = "spec-" + UUID.randomUUID().toString().take(6)
+            val pendingBlock = TextBlock(
+                id = newId, label = "待定",
+                frame = Frame(24f, 24f + workingBlocks.size * 150f, 300f, 110f),
+                body = delta.text
+            )
+            workingBlocks = workingBlocks + pendingBlock
+            items.add(SpecItem(id = newId, text = delta.text, status = delta.status, blockId = newId))
+        }
+    }
+    return items to workingBlocks
+}
+
+/** 只数用户的回复；到第 6 轮才追加收口句。抽出来是为了能单独测。 */
+internal fun closingSystemFor(userReplies: Int): String =
+    if (userReplies == StudioViewModel.SUMMARY_ROUND) "\n\n" + StudioViewModel.CLOSING_SENTENCE else ""
 
 private fun Block.withFrame(frame: Frame): Block = when (this) {
     is com.gs.aibuilder.core.model.TextBlock -> copy(frame = frame)

@@ -12,22 +12,14 @@ object BlockParser {
 
     fun parseTurn(raw: String): AgentTurn {
         val text = raw.trim()
-        val json = extractJson(text) ?: return AgentTurn(text = text, parsed = false)
+        val json = extractJson(text)
+            ?: return AgentTurn(text = text, parsed = false, parseError = "输出里没有找到 JSON 对象")
         return try {
             val obj = JSONObject(json)
             val choices = ArrayList<Choice>()
             obj.optJSONArray("choices")?.let { arr ->
                 for (i in 0 until arr.length()) {
-                    val c = arr.optJSONObject(i) ?: continue
-                    val label = c.optString("label").trim()
-                    if (label.isEmpty()) continue
-                    choices.add(
-                        Choice(
-                            id = c.optString("id", "c" + i),
-                            label = label,
-                            detail = c.optString("detail").trim().ifBlank { null }
-                        )
-                    )
+                    choiceOf(arr.opt(i), i)?.let { choices.add(it) }
                 }
             }
             val blocks = ArrayList<com.gs.aibuilder.core.model.Block>()
@@ -67,8 +59,30 @@ object BlockParser {
                 specDeltas = deltas
             )
         } catch (e: Exception) {
-            AgentTurn(text = text, parsed = false)
+            AgentTurn(
+                text = text,
+                parsed = false,
+                parseError = e.message ?: e.javaClass.simpleName
+            )
         }
+    }
+
+    /**
+     * 选项两种写法都认：
+     * - 字符串："choices": ["做法A", "做法B"]（定稿提示词要求的就是这个）
+     * - 对象："choices": [{"label": "做法A", "detail": "一句话"}]（旧契约）
+     */
+    private fun choiceOf(raw: Any?, index: Int): Choice? = when (raw) {
+        is String -> raw.trim().takeIf { it.isNotEmpty() }
+            ?.let { Choice(id = "c" + index, label = it, detail = null) }
+        is JSONObject -> raw.optString("label").trim().takeIf { it.isNotEmpty() }?.let { label ->
+            Choice(
+                id = raw.optString("id", "c" + index),
+                label = label,
+                detail = raw.optString("detail").trim().ifBlank { null }
+            )
+        }
+        else -> null
     }
 
     private fun statusOf(name: String): SpecStatus = runCatching {

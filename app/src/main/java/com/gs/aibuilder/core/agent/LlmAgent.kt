@@ -22,12 +22,17 @@ class LlmAgent(private val client: LlmClient) : IdeationAgent {
         val first = BlockParser.parseTurn(raw)
         if (first.parsed) return first
 
-        // 解析失败：把错误带着重试一次，别把原始 JSON 甩给用户
+        // 解析失败：把上一次的原始输出和错误一起带回去重试一次，
+        // 让它能对着自己错的地方改；别把原始 JSON 直接甩给用户。
         var retryRaw = ""
-        val retryHistory = history + ChatTurn(
-            "user",
-            "【格式纠正】上一次输出无法解析成 JSON，请只输出 JSON 对象，字段：reply、choices、spec、blocks、canvasNote。"
-        )
+        val retryHistory = history +
+            ChatTurn("assistant", raw) +
+            ChatTurn(
+                "user",
+                "【格式纠正】上一次输出无法解析成 JSON" +
+                    (first.parseError?.let { "（错误：" + it + "）" } ?: "") +
+                    "。请只输出 JSON 对象，字段：reply、choices、spec、blocks、canvasNote。"
+            )
         client.stream(system, retryHistory).collect { chunk -> retryRaw += chunk }
         val second = BlockParser.parseTurn(retryRaw)
         return if (second.parsed) second else first

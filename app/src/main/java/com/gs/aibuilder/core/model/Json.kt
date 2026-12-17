@@ -55,6 +55,12 @@ object ModelJson {
                 id, label, frame,
                 stringsOf(o.optJSONArray("items"))
             )
+            "shape" -> ShapeBlock(
+                id, label, frame,
+                shapeKindOf(o.optString("shape")),
+                toneOf(o.optString("tone")),
+                o.optString("caption")
+            )
             else -> TextBlock(id, label, frame, o.optString("body"))
         }
     }
@@ -87,6 +93,9 @@ object ModelJson {
 
     private fun kindOf(name: String): SketchKind = runCatching { SketchKind.valueOf(name.uppercase()) }
         .getOrDefault(SketchKind.POWER_STRIP)
+
+    private fun shapeKindOf(name: String): ShapeKind = runCatching { ShapeKind.valueOf(name.uppercase()) }
+        .getOrDefault(ShapeKind.RECT)
 
     private fun stringsOf(array: JSONArray?): List<String> {
         if (array == null) return emptyList()

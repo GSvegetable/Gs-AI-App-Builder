@@ -40,7 +40,9 @@ data class AgentTurn(
     /** 模型提出的条目增量（新增或状态变化）。 */
     val specDeltas: List<SpecDelta> = emptyList(),
     /** 模型输出是否成功解析成了 JSON。 */
-    val parsed: Boolean = true
+    val parsed: Boolean = true,
+    /** 解析失败的原因，重试时会把这段带回去给模型看。 */
+    val parseError: String? = null
 )
 
 interface IdeationAgent {
