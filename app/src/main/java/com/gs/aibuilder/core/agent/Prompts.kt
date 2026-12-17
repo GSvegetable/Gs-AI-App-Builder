@@ -35,25 +35,25 @@ object Prompts {
 {
   "reply": "给用户看的一段话",
   "choices": ["做法A", "做法B"],
-  "spec": [{"blockId": "可选，指向画布上的块", "text": "自由命名",
-             "status": "fixed|pending|rejected"}],
+  "spec": [{"blockId": "可选，指向画布上的块", "parent": "可选，这条从哪一条长出来（填另一条的 blockId）",
+             "text": "自由命名", "status": "fixed|pending|rejected"}],
   "blocks": [
-    {"id": "块id", "type": "text|image|sketch|palette|bullets|shape", "label": "块标题",
-     "x": 24, "y": 24, "w": 358, "h": 220, "body": "text 的正文",
+    {"id": "块id", "type": "text|image|palette|bullets|shape", "label": "块标题",
+     "w": 320, "h": 220, "body": "text 的正文",
      "items": ["bullets 的每一条"], "colors": ["#3C5A96"],
-     "tone": "gold|sky|moss|ink|cream|clay", "kind": "powerstrip|moodgrid|abstract",
-     "shape": "rect|circle|triangle", "caption": "图注"}
+     "tone": "gold|sky|moss|ink|cream|clay", "caption": "图注",
+     "prims": [{"kind": "rect|circle|line|text", "x": 0.1, "y": 0.1, "w": 0.6, "h": 0.3, "text": "text 的文字"}]}
   ],
   "canvasNote": "一句话说明这次画布变了什么"
 }
 
 - choices：0 个或 2 个。0 个表示这轮没有要问的，直接往下做；2 个必须故意相反。没有要问的问题时给空数组。
-- spec：只返回新增的条目和状态变化的条目，状态没变的不要重复返回。blockId 缺省表示这是一条新的待定条目。
-- blocks：只放这一轮新增或替换的块，type 只能是 text|image|sketch|palette|bullets|shape。没有新增块时给空数组。
+- spec：只返回新增的条目和状态变化的条目，状态没变的不要重复返回。blockId 缺省表示这是一条新的待定条目；parent 填另一条的 blockId，表示这条从它长出来；我否掉的方向标 rejected。
+- blocks：只放这一轮新增或替换的块，type 只能是 text|image|palette|bullets|shape。没有新增块时给空数组。
+- 草图用 shape 画：prims 里放简单图元（矩形 rect、圆 circle、线 line、文字 text），最多 8 个，坐标是块内 0..1，线从 (x,y) 画到 (x+w,y+h)，text 在 (x,y) 写文字；没有 prims 的 shape 按文字卡显示。spec 条目已经生成卡片的事，不要另发一块。
 
 【坐标约定】
-画布是四向无限的，没有边界也没有固定尺寸。原点在左上角，x 向右、y 向下，单位是 dp，坐标可以是负数。
-新增的块放在现有内容附近，别和已有的块叠在一起。
+画布是四向无限的，没有边界也没有固定尺寸。块不用写坐标（别输出 x、y），代码会把新块排到它来源块的旁边，并避开已有块。
 用户在画布上圈注时，圈注会以【画布圈注】出现在对话里，带着坐标和说明；按圈注只改那一块，其余原样保留。
 """
 
@@ -89,7 +89,8 @@ object Prompts {
                 SpecStatus.REJECTED -> "rejected"
             }
             val ref = item.blockId?.let { "（blockId=" + it + "）" } ?: ""
-            "- [" + tag + "] " + item.text + ref
+            val par = item.parent?.let { "（parent=" + it + "）" } ?: ""
+            "- [" + tag + "] " + item.text + ref + par
         }
         return "【当前条目状态】\n" + lines.joinToString("\n")
     }

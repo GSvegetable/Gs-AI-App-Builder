@@ -39,17 +39,29 @@
 {
   "reply": "给用户看的一段话：先说猜测，再说问题",
   "choices": ["做法A", "做法B"],
-  "spec": [{"blockId": "可选，指向画布上的块", "text": "自由命名",
-             "status": "fixed|pending|rejected"}],
-  "blocks": [ ... ],
+  "spec": [{"blockId": "可选，指向画布上的块", "parent": "可选，这条从哪一条长出来（填另一条的 blockId）",
+             "text": "自由命名", "status": "fixed|pending|rejected"}],
+  "blocks": [
+    {"id": "块id", "type": "text|image|palette|bullets|shape", "label": "块标题",
+     "w": 320, "h": 220, "body": "text 的正文",
+     "items": ["bullets 的每一条"], "colors": ["#3C5A96"],
+     "tone": "gold|sky|moss|ink|cream|clay", "caption": "图注",
+     "prims": [{"kind": "rect|circle|line|text", "x": 0.1, "y": 0.1, "w": 0.6, "h": 0.3, "text": "text 的文字"}]}
+  ],
   "canvasNote": "一句话说明这次画布变了什么"
 }
 ```
 
 - `choices`：**0 个或 2 个**，两个必须故意相反
 - `spec`：只返回**新增项和状态变化**，代码合并进存量；`blockId` 缺省表示这是一条新的待定条目，
-  代码会把它变成白板上的虚线灰节点
-- 块的白名单、坐标约束、画布现状清单都不在提示词里，由代码/schema 保证
+  代码会把它变成白板上的虚线灰节点；`parent` 填另一条的 blockId，表示这条从它长出来（想法地图连一条细线）；
+  **我否掉的方向标 rejected**
+- `blocks`：只放这一轮新增或替换的块，type 只能是 text|image|palette|bullets|shape；
+  **草图用 shape 画**：`prims` 里放简单图元（矩形 rect、圆 circle、线 line、文字 text），
+  最多 8 个，坐标是块内 0..1；没有 prims 的 shape 按文字卡显示；spec 条目已经生成卡片的事，不要另发一块
+- **块不带坐标**：模型不再输出 x / y，新块由代码排到它来源块的旁边（碰撞检测找空位），
+  手动拖过的块钉住不动
+- 画布现状与条目状态由代码在每轮上下文里给出，不写进提示词正文
 
 ## 白板三态
 

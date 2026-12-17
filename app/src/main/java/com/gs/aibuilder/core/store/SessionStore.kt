@@ -48,7 +48,8 @@ class SessionStore(context: Context) {
                 messages = messagesFrom(obj.optJSONArray("messages")),
                 blocks = blocksFrom(obj.optJSONArray("blocks")),
                 annotations = annotationsFrom(obj.optJSONArray("annotations")),
-                spec = specFrom(obj.optJSONArray("spec"))
+                spec = specFrom(obj.optJSONArray("spec")),
+                pinned = stringsFrom(obj.optJSONArray("pinned"))
             )
         }.getOrNull()
     }
@@ -63,6 +64,7 @@ class SessionStore(context: Context) {
             .put("blocks", blocksTo(session.blocks))
             .put("annotations", annotationsTo(session.annotations))
             .put("spec", specTo(session.spec))
+            .put("pinned", JSONArray(session.pinned))
         File(dir, session.id + ".json").writeText(obj.toString())
     }
 
@@ -143,6 +145,7 @@ class SessionStore(context: Context) {
                     .put("text", item.text)
                     .put("status", item.status.name)
                     .put("blockId", item.blockId ?: "")
+                    .put("parent", item.parent ?: "")
             )
         }
         return arr
@@ -160,9 +163,20 @@ class SessionStore(context: Context) {
                     status = runCatching {
                         com.gs.aibuilder.core.model.SpecStatus.valueOf(o.optString("status"))
                     }.getOrDefault(com.gs.aibuilder.core.model.SpecStatus.PENDING),
-                    blockId = o.optString("blockId").ifBlank { null }
+                    blockId = o.optString("blockId").ifBlank { null },
+                    parent = o.optString("parent").ifBlank { null }
                 )
             )
+        }
+        return out
+    }
+
+    private fun stringsFrom(array: JSONArray?): List<String> {
+        if (array == null) return emptyList()
+        val out = ArrayList<String>()
+        for (i in 0 until array.length()) {
+            val v = array.optString(i)
+            if (v.isNotBlank()) out.add(v)
         }
         return out
     }

@@ -14,8 +14,8 @@ import com.gs.aibuilder.core.model.SpecItem
 import com.gs.aibuilder.core.model.SpecStatus
 import com.gs.aibuilder.core.model.TextBlock
 import com.gs.aibuilder.core.store.StudioViewModel
+import com.gs.aibuilder.core.store.applyTurn
 import com.gs.aibuilder.core.store.closingSystemFor
-import com.gs.aibuilder.core.store.mergeSpec
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -116,7 +116,7 @@ class LlmSmokeTest {
             SpecDelta("bl-1", "形态：工业感，已定", SpecStatus.FIXED),
             SpecDelta(null, "尺寸还没定", SpecStatus.PENDING)
         )
-        val (spec, newBlocks) = mergeSpec(existing, deltas, blocks)
+        val (spec, newBlocks) = applyTurn(existing, blocks, deltas, emptyList())
 
         assertEquals("两条增量合并后应该有两条条目", 2, spec.size)
         assertEquals("已有条目只更新内容", "形态：工业感，已定", spec[0].text)
@@ -127,7 +127,7 @@ class LlmSmokeTest {
         assertTrue(newBlocks.any { it.id == spec[1].blockId })
 
         // 没有增量时，存量原样返回
-        val (sameSpec, sameBlocks) = mergeSpec(existing, emptyList(), blocks)
+        val (sameSpec, sameBlocks) = applyTurn(existing, blocks, emptyList(), emptyList())
         assertEquals(existing, sameSpec)
         assertEquals(blocks, sameBlocks)
     }

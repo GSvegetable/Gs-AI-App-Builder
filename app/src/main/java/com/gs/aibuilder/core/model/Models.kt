@@ -29,6 +29,23 @@ enum class SketchKind { POWER_STRIP, MOOD_GRID, ABSTRACT }
 
 enum class ShapeKind { RECT, CIRCLE, TRIANGLE }
 
+/** shape 块里的简单图元：矩形 / 圆 / 线 / 文字标签。坐标都是块内 0..1 的相对坐标。 */
+enum class PrimKind { RECT, CIRCLE, LINE, TEXT }
+
+/** 一个图元最多 8 个；rect/circle 用 (x,y,w,h)，line 从 (x,y) 画到 (x+w,y+h)，text 在 (x,y) 写文字。 */
+data class ShapePrim(
+    val kind: PrimKind,
+    val x: Float,
+    val y: Float,
+    val w: Float,
+    val h: Float,
+    val text: String = ""
+) {
+    companion object {
+        const val MAX = 8
+    }
+}
+
 data class StrokePoint(val x: Float, val y: Float)
 
 data class FreehandStroke(val id: String, val points: List<StrokePoint>)
@@ -85,7 +102,9 @@ data class ShapeBlock(
     override val frame: Frame,
     val kind: ShapeKind,
     val tone: Tone,
-    val caption: String = ""
+    val caption: String = "",
+    /** 模型给的图元（最多 8 个，0..1）；空表 = 没有图元，按文字卡渲染，不画占位图 */
+    val prims: List<ShapePrim> = emptyList()
 ) : Block
 
 data class NormRect(
@@ -112,7 +131,9 @@ data class Session(
     val messages: List<Message>,
     val blocks: List<Block>,
     val annotations: List<Annotation>,
-    val spec: List<SpecItem> = emptyList()
+    val spec: List<SpecItem> = emptyList(),
+    /** 手动拖过的块：钉住，代码排布时不再移动它 */
+    val pinned: List<String> = emptyList()
 )
 
 data class SessionSummary(

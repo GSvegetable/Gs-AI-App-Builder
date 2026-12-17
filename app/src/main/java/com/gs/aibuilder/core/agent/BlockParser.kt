@@ -35,12 +35,15 @@ object BlockParser {
                     val s = arr.optJSONObject(i) ?: continue
                     val txt = s.optString("text").trim()
                     val bid = s.optString("blockId").trim().ifBlank { null }
+                    val parent = s.optString("parent").trim().ifBlank { null }
                     if (txt.isEmpty() && bid == null) continue
                     deltas.add(
                         SpecDelta(
                             blockId = bid,
-                            text = txt.ifBlank { bid.orEmpty() },
-                            status = statusOf(s.optString("status"))
+                            // 空 text 保持空：只改状态的增量不要拿 blockId 当文字
+                            text = txt,
+                            status = statusOf(s.optString("status")),
+                            parent = parent
                         )
                     )
                 }

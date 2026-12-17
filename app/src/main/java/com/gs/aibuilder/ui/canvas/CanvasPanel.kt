@@ -77,8 +77,10 @@ import com.gs.aibuilder.core.model.Annotation
 import com.gs.aibuilder.core.model.Block
 import com.gs.aibuilder.core.model.FreehandStroke
 import com.gs.aibuilder.core.model.NormRect
+import com.gs.aibuilder.core.model.PrimKind
 import com.gs.aibuilder.core.model.ShapeBlock
 import com.gs.aibuilder.core.model.ShapeKind
+import com.gs.aibuilder.core.model.ShapePrim
 import com.gs.aibuilder.core.model.SpecStatus
 import com.gs.aibuilder.core.model.StrokePoint
 import com.gs.aibuilder.core.model.TextBlock
@@ -373,7 +375,11 @@ fun CanvasPanel(
                                             frame = com.gs.aibuilder.core.model.Frame(
                                                 world.x, world.y, 160f, 160f
                                             ),
-                                            kind = ShapeKind.RECT, tone = Tone.SKY, caption = ""
+                                            kind = ShapeKind.RECT, tone = Tone.SKY, caption = "",
+                                            // 手放的空形状给一个默认矩形图元，不然会按文字卡显示成空白
+                                            prims = listOf(
+                                                ShapePrim(PrimKind.RECT, 0.2f, 0.2f, 0.6f, 0.6f)
+                                            )
                                         )
                                     )
                                     else -> Unit
@@ -434,6 +440,38 @@ fun CanvasPanel(
                                     style = Stroke(width = 2.6f * density.density, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
                                 )
                             }
+                        }
+                    }
+                }
+
+                // 想法地图：有 parent 的条目，从父条目的卡片拉一条细线连过来
+                if (state.spec.any { it.parent != null }) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val z = zoom.floatValue
+                        val p = pan.value
+                        val d = density.density
+                        fun centerOf(id: String?): Offset? {
+                            val b = state.blocks.firstOrNull { it.id == id } ?: return null
+                            val o = pending[b.id] ?: Offset(b.frame.x, b.frame.y)
+                            return Offset(
+                                (o.x + b.frame.w / 2f) * z * d + p.x,
+                                (o.y + b.frame.h / 2f) * z * d + p.y
+                            )
+                        }
+                        state.spec.forEach { item ->
+                            val pid = item.parent ?: return@forEach
+                            val from = centerOf(item.blockId) ?: return@forEach
+                            // parent 可能是另一条的 blockId，也可能直接写的是条目 id
+                            val parentItem = state.spec.firstOrNull { it.id == pid }
+                                ?: state.spec.firstOrNull { it.blockId == pid }
+                            val to = centerOf(parentItem?.blockId ?: pid) ?: return@forEach
+                            drawLine(
+                                color = AccentGlow.copy(alpha = 0.32f),
+                                start = to,
+                                end = from,
+                                strokeWidth = 1.3f * d,
+                                cap = androidx.compose.ui.graphics.StrokeCap.Round
+                            )
                         }
                     }
                 }
@@ -748,18 +786,21 @@ private fun BlockItem(
         if (override != null) snap<Float>() else tween<Float>(260, easing = FastOutSlowInEasing)
     val x by animateFloatAsState(override?.x ?: block.frame.x, spec, label = "blockX")
     val y by animateFloatAsState(override?.y ?: block.frame.y, spec, label = "blockY")
+    // 已否决的卡片缩小一圈（以中心为轴缩）
+    val statusScale = if (status == SpecStatus.REJECTED) 0.86f else 1f
+    val shrink = (1f - statusScale) / 2f
 
     Box(
         Modifier
             .offset {
                 IntOffset(
-                    (x * zoom * density.density + pan.x).roundToInt(),
-                    (y * zoom * density.density + pan.y).roundToInt()
+                    ((x + block.frame.w * shrink) * zoom * density.density + pan.x).roundToInt(),
+                    ((y + block.frame.h * shrink) * zoom * density.density + pan.y).roundToInt()
                 )
             }
             .graphicsLayer {
-                scaleX = zoom
-                scaleY = zoom
+                scaleX = zoom * statusScale
+                scaleY = zoom * statusScale
                 transformOrigin = TransformOrigin(0f, 0f)
             }
             .size(block.frame.w.dp, block.frame.h.dp)

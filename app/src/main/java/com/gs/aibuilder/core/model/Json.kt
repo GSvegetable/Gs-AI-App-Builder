@@ -20,6 +20,7 @@ object ModelJson {
             is PaletteBlock -> o.put("type", "palette").put("caption", block.caption).put("colors", JSONArray(block.colors))
             is BulletsBlock -> o.put("type", "bullets").put("items", JSONArray(block.items))
             is ShapeBlock -> o.put("type", "shape").put("shape", block.kind.name).put("tone", block.tone.name).put("caption", block.caption)
+                .put("prims", primsToJson(block.prims))
         }
         return o
     }
@@ -59,7 +60,8 @@ object ModelJson {
                 id, label, frame,
                 shapeKindOf(o.optString("shape")),
                 toneOf(o.optString("tone")),
-                o.optString("caption")
+                o.optString("caption"),
+                primsFromJson(o.optJSONArray("prims"))
             )
             else -> TextBlock(id, label, frame, o.optString("body"))
         }
@@ -96,6 +98,49 @@ object ModelJson {
 
     private fun shapeKindOf(name: String): ShapeKind = runCatching { ShapeKind.valueOf(name.uppercase()) }
         .getOrDefault(ShapeKind.RECT)
+
+    /** 图元：最多 8 个，坐标钳到 0..1，缺字段的图元丢掉。 */
+    private fun primsFromJson(array: JSONArray?): List<ShapePrim> {
+        if (array == null) return emptyList()
+        val out = ArrayList<ShapePrim>()
+        for (i in 0 until minOf(array.length(), ShapePrim.MAX)) {
+            val o = array.optJSONObject(i) ?: continue
+            val kind = when (o.optString("kind").lowercase()) {
+                "rect" -> PrimKind.RECT
+                "circle" -> PrimKind.CIRCLE
+                "line" -> PrimKind.LINE
+                "text" -> PrimKind.TEXT
+                else -> null
+            } ?: continue
+            out.add(
+                ShapePrim(
+                    kind = kind,
+                    x = o.optDouble("x", 0.0).toFloat().coerceIn(0f, 1f),
+                    y = o.optDouble("y", 0.0).toFloat().coerceIn(0f, 1f),
+                    w = o.optDouble("w", 0.0).toFloat().coerceIn(0f, 1f),
+                    h = o.optDouble("h", 0.0).toFloat().coerceIn(0f, 1f),
+                    text = o.optString("text")
+                )
+            )
+        }
+        return out
+    }
+
+    private fun primsToJson(prims: List<ShapePrim>): JSONArray {
+        val arr = JSONArray()
+        prims.take(ShapePrim.MAX).forEach { p ->
+            arr.put(
+                JSONObject()
+                    .put("kind", p.kind.name.lowercase())
+                    .put("x", p.x.toDouble())
+                    .put("y", p.y.toDouble())
+                    .put("w", p.w.toDouble())
+                    .put("h", p.h.toDouble())
+                    .put("text", p.text)
+            )
+        }
+        return arr
+    }
 
     private fun stringsOf(array: JSONArray?): List<String> {
         if (array == null) return emptyList()

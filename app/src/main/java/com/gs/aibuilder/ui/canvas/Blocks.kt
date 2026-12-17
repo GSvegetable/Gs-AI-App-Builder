@@ -20,21 +20,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gs.aibuilder.core.model.Block
 import com.gs.aibuilder.core.model.BulletsBlock
 import com.gs.aibuilder.core.model.ImageBlock
 import com.gs.aibuilder.core.model.PaletteBlock
+import com.gs.aibuilder.core.model.PrimKind
+import com.gs.aibuilder.core.model.ShapePrim
 import com.gs.aibuilder.core.model.SketchBlock
 import com.gs.aibuilder.core.model.ShapeBlock
-import com.gs.aibuilder.core.model.ShapeKind
 import com.gs.aibuilder.core.model.SketchKind
 import com.gs.aibuilder.core.model.SpecStatus
 import com.gs.aibuilder.core.model.TextBlock
@@ -69,20 +76,21 @@ private fun safeColor(hex: String): Color =
 /**
  * 内容块卡片。三态：
  * - 已定：实心 + 发丝线
- * - 待定：虚线灰描边（架构文档里写的「虚线灰节点」，之前其实画的是实线）
- * - 已否决：枯萎底色 + 斜纹
+ * - 待定：虚线灰描边
+ * - 已否决：变灰 + 缩小（缩放由 BlockItem 做）+ 文字加删除线
  */
 @Composable
 fun BlockCard(block: Block, status: SpecStatus = SpecStatus.FIXED) {
+    val rejected = status == SpecStatus.REJECTED
     val bg = when (status) {
         SpecStatus.FIXED -> PanelHi
         SpecStatus.PENDING -> Color(0xFF232833)
-        SpecStatus.REJECTED -> Color(0xFF1A1E26)
+        SpecStatus.REJECTED -> Color(0xFF1C2027)
     }
     val border = when (status) {
         SpecStatus.FIXED -> Hair
         SpecStatus.PENDING -> Color.Transparent
-        SpecStatus.REJECTED -> Color(0xFF454C58)
+        SpecStatus.REJECTED -> Color(0xFF3A404B)
     }
     val tag = when (status) {
         SpecStatus.FIXED -> null
@@ -96,7 +104,12 @@ fun BlockCard(block: Block, status: SpecStatus = SpecStatus.FIXED) {
             .background(bg, RoundedCornerShape(12.dp))
             .border(1.dp, border, RoundedCornerShape(12.dp))
     ) {
-        Column(Modifier.fillMaxSize().padding(11.dp)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(11.dp)
+                .then(if (rejected) Modifier.alpha(0.6f) else Modifier)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
@@ -119,12 +132,12 @@ fun BlockCard(block: Block, status: SpecStatus = SpecStatus.FIXED) {
             }
             Spacer(Modifier.height(8.dp))
             when (block) {
-                is TextBlock -> TextBlockBody(block.body)
-                is BulletsBlock -> BulletsBody(block.items)
-                is PaletteBlock -> PaletteBody(block.colors, block.caption)
-                is ImageBlock -> ImageBody(block.tone, block.caption, block.hint)
-                is SketchBlock -> SketchBody(block.kind, block.variant, block.caption)
-                is ShapeBlock -> ShapeBody(block.kind, block.tone)
+                is TextBlock -> TextBlockBody(block.body, rejected)
+                is BulletsBlock -> BulletsBody(block.items, rejected)
+                is PaletteBlock -> PaletteBody(block.colors, block.caption, rejected)
+                is ImageBlock -> ImageBody(block.tone, block.caption, block.hint, rejected)
+                is SketchBlock -> SketchBody(block.kind, block.variant, block.caption, rejected)
+                is ShapeBlock -> ShapeBody(block.prims, block.tone, block.caption, rejected)
             }
         }
         if (status == SpecStatus.PENDING) {
@@ -159,17 +172,18 @@ fun BlockCard(block: Block, status: SpecStatus = SpecStatus.FIXED) {
 }
 
 @Composable
-private fun TextBlockBody(body: String) {
+private fun TextBlockBody(body: String, strike: Boolean = false) {
     androidx.compose.material3.Text(
         body,
         style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-        color = Text,
+        color = if (strike) TextFaint else Text,
+        textDecoration = if (strike) TextDecoration.LineThrough else null,
         modifier = Modifier.fillMaxWidth()
     )
 }
 
 @Composable
-private fun BulletsBody(items: List<String>) {
+private fun BulletsBody(items: List<String>, strike: Boolean = false) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
         items.forEach { item ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
@@ -177,13 +191,14 @@ private fun BulletsBody(items: List<String>) {
                     Modifier
                         .padding(top = 6.dp)
                         .size(6.dp)
-                        .background(Sage, RoundedCornerShape(2.dp))
+                        .background(if (strike) TextFaint else Sage, RoundedCornerShape(2.dp))
                 )
                 Spacer(Modifier.width(8.dp))
                 androidx.compose.material3.Text(
                     item,
                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                    color = TextDim
+                    color = if (strike) TextFaint else TextDim,
+                    textDecoration = if (strike) TextDecoration.LineThrough else null
                 )
             }
         }
@@ -191,7 +206,7 @@ private fun BulletsBody(items: List<String>) {
 }
 
 @Composable
-private fun PaletteBody(colors: List<String>, caption: String) {
+private fun PaletteBody(colors: List<String>, caption: String, strike: Boolean = false) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         colors.forEach { hex ->
             Box(
@@ -207,13 +222,14 @@ private fun PaletteBody(colors: List<String>, caption: String) {
     androidx.compose.material3.Text(
         caption,
         style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-        color = TextFaint
+        color = TextFaint,
+        textDecoration = if (strike) TextDecoration.LineThrough else null
     )
 }
 
 @Composable
-private fun ColumnScope.ImageBody(tone: Tone, caption: String, hint: String) {
-    val base = toneColor(tone)
+private fun ColumnScope.ImageBody(tone: Tone, caption: String, hint: String, strike: Boolean = false) {
+    val base = if (strike) Color(0xFF4A505A) else toneColor(tone)
     Box(
         Modifier
             .fillMaxWidth()
@@ -250,12 +266,13 @@ private fun ColumnScope.ImageBody(tone: Tone, caption: String, hint: String) {
     androidx.compose.material3.Text(
         caption,
         style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-        color = TextDim
+        color = if (strike) TextFaint else TextDim,
+        textDecoration = if (strike) TextDecoration.LineThrough else null
     )
 }
 
 @Composable
-private fun ColumnScope.SketchBody(kind: SketchKind, variant: Int, caption: String) {
+private fun ColumnScope.SketchBody(kind: SketchKind, variant: Int, caption: String, strike: Boolean = false) {
     Box(
         Modifier
             .fillMaxWidth()
@@ -352,12 +369,30 @@ private fun ColumnScope.SketchBody(kind: SketchKind, variant: Int, caption: Stri
     androidx.compose.material3.Text(
         caption,
         style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-        color = TextFaint
+        color = TextFaint,
+        textDecoration = if (strike) TextDecoration.LineThrough else null
     )
 }
 
+/**
+ * shape 块：模型用简单图元描述（矩形 / 圆 / 线 / 文字，最多 8 个，块内 0..1 坐标）。
+ * 没有图元的 shape 不画占位图，按文字卡渲染。
+ */
 @Composable
-private fun ColumnScope.ShapeBody(kind: ShapeKind, tone: Tone) {
+private fun ColumnScope.ShapeBody(prims: List<ShapePrim>, tone: Tone, caption: String, strike: Boolean = false) {
+    if (prims.isEmpty()) {
+        androidx.compose.material3.Text(
+            caption.ifBlank { " " },
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+            color = if (strike) TextFaint else Text,
+            textDecoration = if (strike) TextDecoration.LineThrough else null
+        )
+        return
+    }
+    val color = if (strike) Color(0xFF566070) else toneColor(tone)
     Box(
         Modifier
             .fillMaxWidth()
@@ -365,33 +400,56 @@ private fun ColumnScope.ShapeBody(kind: ShapeKind, tone: Tone) {
             .background(Color(0xFF232833), RoundedCornerShape(8.dp))
             .border(1.dp, Hair, RoundedCornerShape(8.dp))
     ) {
+        val measurer = rememberTextMeasurer()
         Canvas(Modifier.fillMaxSize()) {
-            val color = toneColor(tone)
             val w = size.width
             val h = size.height
-            when (kind) {
-                ShapeKind.RECT -> drawRect(
-                    color = color,
-                    topLeft = Offset(w * 0.18f, h * 0.18f),
-                    size = Size(w * 0.64f, h * 0.64f),
-                    style = Stroke(width = 6f)
-                )
-                ShapeKind.CIRCLE -> drawCircle(
-                    color = color,
-                    radius = minOf(w, h) * 0.32f,
-                    center = Offset(w * 0.5f, h * 0.5f),
-                    style = Stroke(width = 6f)
-                )
-                ShapeKind.TRIANGLE -> {
-                    val path = androidx.compose.ui.graphics.Path().apply {
-                        moveTo(w * 0.5f, h * 0.16f)
-                        lineTo(w * 0.84f, h * 0.82f)
-                        lineTo(w * 0.16f, h * 0.82f)
-                        close()
-                    }
-                    drawPath(path, color, style = Stroke(width = 6f))
+            prims.take(ShapePrim.MAX).forEach { p ->
+                val px = p.x.coerceIn(0f, 1f) * w
+                val py = p.y.coerceIn(0f, 1f) * h
+                val pw = p.w.coerceIn(0f, 1f) * w
+                val ph = p.h.coerceIn(0f, 1f) * h
+                when (p.kind) {
+                    PrimKind.RECT -> drawRoundRect(
+                        color = color,
+                        topLeft = Offset(px, py),
+                        size = Size(maxOf(pw, 2f), maxOf(ph, 2f)),
+                        cornerRadius = CornerRadius(4f),
+                        style = Stroke(width = 2.4f * density)
+                    )
+                    PrimKind.CIRCLE -> drawOval(
+                        color = color,
+                        topLeft = Offset(px, py),
+                        size = Size(maxOf(pw, 2f), maxOf(ph, 2f)),
+                        style = Stroke(width = 2.4f * density)
+                    )
+                    PrimKind.LINE -> drawLine(
+                        color = color,
+                        start = Offset(px, py),
+                        end = Offset(px + pw, py + ph),
+                        strokeWidth = 2.4f * density,
+                        cap = StrokeCap.Round
+                    )
+                    PrimKind.TEXT -> drawText(
+                        textMeasurer = measurer,
+                        text = p.text,
+                        topLeft = Offset(px, py),
+                        style = TextStyle(
+                            color = if (strike) TextFaint else Text,
+                            fontSize = 11.sp
+                        )
+                    )
                 }
             }
         }
+    }
+    if (caption.isNotBlank()) {
+        Spacer(Modifier.height(6.dp))
+        androidx.compose.material3.Text(
+            caption,
+            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+            color = TextFaint,
+            textDecoration = if (strike) TextDecoration.LineThrough else null
+        )
     }
 }
