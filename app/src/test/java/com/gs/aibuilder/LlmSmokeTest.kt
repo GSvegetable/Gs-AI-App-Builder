@@ -6,6 +6,7 @@ import com.gs.aibuilder.core.agent.Prompts
 import com.gs.aibuilder.core.agent.UserInput
 import com.gs.aibuilder.core.llm.LlmClient
 import com.gs.aibuilder.core.model.Block
+import com.gs.aibuilder.core.model.Choice
 import com.gs.aibuilder.core.model.Frame
 import com.gs.aibuilder.core.model.Message
 import com.gs.aibuilder.core.model.Role
@@ -140,6 +141,26 @@ class LlmSmokeTest {
             closingSystemFor(6).contains(StudioViewModel.CLOSING_SENTENCE)
         )
         assertEquals("第 7 轮不收口", "", closingSystemFor(7))
+    }
+
+    @Test
+    fun pickedChoiceBecomesLastUserTurnInHistory() {
+        val user = Message("m1", Role.USER, "我想设计一个机械摆件")
+        val reply = Message(
+            "m2", Role.AGENT, "你先选一个方向",
+            choices = listOf(Choice("c0", "先出一版设计草图"), Choice("c1", "手感优先"))
+        )
+        val request = AgentRequest(
+            conversation = listOf(user, reply),
+            blocks = emptyList(),
+            annotations = emptyList(),
+            input = UserInput.ChoicePicked("m2", listOf("先出一版设计草图"))
+        )
+        val history = Prompts.historyOf(request)
+        assertEquals("点选项后历史最后一条必须是 user 消息", "user", history.last().role)
+        assertEquals("我选了：先出一版设计草图（没选：手感优先）", history.last().content)
+        assertEquals("上一轮 assistant 的回复要在", "assistant", history[1].role)
+        assertEquals("你先选一个方向", history[1].content)
     }
 
     @Test

@@ -13,7 +13,6 @@ import com.gs.aibuilder.core.model.SpecStatus
 import com.gs.aibuilder.core.model.TextBlock
 import com.gs.aibuilder.core.model.Tone
 import com.gs.aibuilder.core.store.applyTurn
-import com.gs.aibuilder.core.store.titleOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -70,7 +69,7 @@ class CanvasTurnTest {
     }
 
     @Test
-    fun autoCardTitleUsesFirstCharsOfTextNotStatusWord() {
+    fun autoCardHasNoTitleSoBodyIsNotRepeated() {
         val text = "竹节灯臂可以自由弯折"
         val (spec, blocks) = applyTurn(
             emptyList(), emptyList(),
@@ -78,8 +77,7 @@ class CanvasTurnTest {
         )
         val card = blocks.first { it.id == spec[0].blockId }
         assertNotEquals("标题不能拿状态当", "待定", card.label)
-        assertEquals(titleOf(text), card.label)
-        assertEquals("竹节灯臂可以自由", card.label)
+        assertTrue("自动生成的卡片不要标题，只留正文", card.label.isBlank())
         assertEquals(text, (card as TextBlock).body)
     }
 
@@ -154,16 +152,30 @@ class CanvasTurnTest {
     }
 
     @Test
-    fun shapePrimsAreCappedAtEightAndClamped() {
-        val prims = (1..12).joinToString(",") {
+    fun shapePrimsAreCappedAt24AndClamped() {
+        val prims = (1..30).joinToString(",") {
             "{\"kind\":\"rect\",\"x\":1.5,\"y\":-0.2,\"w\":0.5,\"h\":0.4}"
         }
         val json = "{\"reply\":\"x\",\"choices\":[],\"spec\":[],\"blocks\":[{\"id\":\"s1\",\"type\":\"shape\",\"label\":\"草图\",\"caption\":\"c\",\"shape\":\"rect\",\"tone\":\"sky\",\"prims\":[" + prims + "]}],\"canvasNote\":null}"
         val turn = BlockParser.parseTurn(json)
         val shape = turn.newBlocks.first() as ShapeBlock
-        assertEquals(8, shape.prims.size)
+        assertEquals(24, shape.prims.size)
         assertEquals(1f, shape.prims[0].x, 0.001f)
         assertEquals(0f, shape.prims[0].y, 0.001f)
+    }
+
+    @Test
+    fun roundRectAndPolyPrimsAreParsed() {
+        val prims = "{\"kind\":\"roundrect\",\"x\":0.1,\"y\":0.1,\"w\":0.5,\"h\":0.2,\"r\":0.08}," +
+            "{\"kind\":\"poly\",\"points\":[[0.1,0.2],[0.4,0.5],[0.7,0.2],[0.9,0.4]]}"
+        val json = "{\"reply\":\"x\",\"choices\":[],\"spec\":[],\"blocks\":[{\"id\":\"s3\",\"type\":\"shape\",\"label\":\"草图\",\"caption\":\"c\",\"tone\":\"sky\",\"prims\":[" + prims + "]}],\"canvasNote\":null}"
+        val turn = BlockParser.parseTurn(json)
+        val shape = turn.newBlocks.first() as ShapeBlock
+        assertEquals(PrimKind.ROUND_RECT, shape.prims[0].kind)
+        assertEquals(0.08f, shape.prims[0].r, 0.001f)
+        assertEquals(PrimKind.POLY, shape.prims[1].kind)
+        assertEquals(8, shape.prims[1].points.size)
+        assertEquals(0.4f, shape.prims[1].points[2], 0.001f)
     }
 
     @Test

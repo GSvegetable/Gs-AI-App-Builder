@@ -477,8 +477,8 @@ internal fun applyTurn(
                 fresh.add(
                     TextBlock(
                         id = cardId,
-                        // 标题用条目文字的前几个字，不拿状态当标题
-                        label = titleOf(delta.text),
+                        // 不设标题：卡片只显示正文，标题会把正文前几个字再重复一遍
+                        label = "",
                         frame = Frame(24f, 24f, 320f, 110f),
                         body = delta.text
                     )
@@ -544,13 +544,6 @@ internal fun findFreeSpot(
     return Frame(baseX, baseY + (obstacles.size + 1) * stepY, w, h)
 }
 
-/** 自动生成的卡片：标题用条目文字的前几个字，不拿状态当标题。 */
-internal fun titleOf(text: String): String {
-    val t = text.trim().replace("\n", " ")
-    if (t.isEmpty()) return "条目"
-    return if (t.length <= 8) t else t.take(8)
-}
-
 /** 同一件事的判断：块标题或正文已经就是这条条目。 */
 private fun sameThing(block: Block, text: String): Boolean {
     val t = text.trim()
@@ -564,7 +557,7 @@ private fun sameThing(block: Block, text: String): Boolean {
         is SketchBlock -> block.caption
         is ShapeBlock -> block.caption
     }.trim()
-    if (label == t || body == t || label == titleOf(t)) return true
+    if (label == t || body == t) return true
     val shorter = minOf(body.length, t.length)
     return shorter >= 4 && (body.contains(t) || t.contains(body))
 }

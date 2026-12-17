@@ -29,20 +29,28 @@ enum class SketchKind { POWER_STRIP, MOOD_GRID, ABSTRACT }
 
 enum class ShapeKind { RECT, CIRCLE, TRIANGLE }
 
-/** shape 块里的简单图元：矩形 / 圆 / 线 / 文字标签。坐标都是块内 0..1 的相对坐标。 */
-enum class PrimKind { RECT, CIRCLE, LINE, TEXT }
+/** shape 块里的简单图元：矩形 / 圆角矩形 / 圆 / 线 / 折线 / 文字标签。坐标都是块内 0..1 的相对坐标。 */
+enum class PrimKind { RECT, ROUND_RECT, CIRCLE, LINE, POLY, TEXT }
 
-/** 一个图元最多 8 个；rect/circle 用 (x,y,w,h)，line 从 (x,y) 画到 (x+w,y+h)，text 在 (x,y) 写文字。 */
+/**
+ * 一个图元最多 24 个。
+ * rect / round_rect / circle 用 (x,y,w,h)，line 从 (x,y) 画到 (x+w,y+h)，
+ * poly 用 points 给一串拐点 [x0,y0,x1,y1,...]，text 在 (x,y) 写文字，round_rect 用 r 给圆角。
+ */
 data class ShapePrim(
     val kind: PrimKind,
     val x: Float,
     val y: Float,
     val w: Float,
     val h: Float,
-    val text: String = ""
+    val text: String = "",
+    /** POLY 的拐点（块内 0..1，平铺成 x,y,x,y…） */
+    val points: List<Float> = emptyList(),
+    /** ROUND_RECT 的圆角（块内 0..1，乘块短边换算成像素） */
+    val r: Float = 0f
 ) {
     companion object {
-        const val MAX = 8
+        const val MAX = 24
     }
 }
 

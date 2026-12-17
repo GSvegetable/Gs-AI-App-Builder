@@ -110,27 +110,33 @@ fun BlockCard(block: Block, status: SpecStatus = SpecStatus.FIXED) {
                 .padding(11.dp)
                 .then(if (rejected) Modifier.alpha(0.6f) else Modifier)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(7.dp)
-                        .background(
-                            when (status) {
-                                SpecStatus.FIXED -> Accent
-                                SpecStatus.PENDING -> TextFaint
-                                SpecStatus.REJECTED -> Clay
-                            },
-                            RoundedCornerShape(2.dp)
-                        )
-                )
-                Spacer(Modifier.width(7.dp))
-                Kicker(block.label, color = TextDim)
-                if (tag != null) {
-                    Spacer(Modifier.width(6.dp))
-                    Kicker(tag, color = if (status == SpecStatus.PENDING) TextFaint else Clay)
+            // 没标题的卡片（自动生成的条目卡）不占一行：只留状态点和状态字，正文直接开始
+            val hasTitle = block.label.isNotBlank()
+            if (hasTitle || tag != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .size(7.dp)
+                            .background(
+                                when (status) {
+                                    SpecStatus.FIXED -> Accent
+                                    SpecStatus.PENDING -> TextFaint
+                                    SpecStatus.REJECTED -> Clay
+                                },
+                                RoundedCornerShape(2.dp)
+                            )
+                    )
+                    if (hasTitle) {
+                        Spacer(Modifier.width(7.dp))
+                        Kicker(block.label, color = TextDim)
+                    }
+                    if (tag != null) {
+                        Spacer(Modifier.width(6.dp))
+                        Kicker(tag, color = if (status == SpecStatus.PENDING) TextFaint else Clay)
+                    }
                 }
+                Spacer(Modifier.height(8.dp))
             }
-            Spacer(Modifier.height(8.dp))
             when (block) {
                 is TextBlock -> TextBlockBody(block.body, rejected)
                 is BulletsBlock -> BulletsBody(block.items, rejected)
@@ -417,6 +423,32 @@ private fun ColumnScope.ShapeBody(prims: List<ShapePrim>, tone: Tone, caption: S
                         cornerRadius = CornerRadius(4f),
                         style = Stroke(width = 2.4f * density)
                     )
+                    PrimKind.ROUND_RECT -> {
+                        val corner = (p.r.coerceIn(0f, 0.5f) * minOf(pw, ph)).coerceAtLeast(1f)
+                        drawRoundRect(
+                            color = color,
+                            topLeft = Offset(px, py),
+                            size = Size(maxOf(pw, 2f), maxOf(ph, 2f)),
+                            cornerRadius = CornerRadius(corner),
+                            style = Stroke(width = 2.4f * density)
+                        )
+                    }
+                    PrimKind.POLY -> {
+                        if (p.points.size >= 4) {
+                            val path = androidx.compose.ui.graphics.Path()
+                            path.moveTo(p.points[0].coerceIn(0f, 1f) * w, p.points[1].coerceIn(0f, 1f) * h)
+                            var k = 2
+                            while (k + 1 < p.points.size) {
+                                path.lineTo(p.points[k].coerceIn(0f, 1f) * w, p.points[k + 1].coerceIn(0f, 1f) * h)
+                                k += 2
+                            }
+                            drawPath(
+                                path = path,
+                                color = color,
+                                style = Stroke(width = 2.4f * density, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+                            )
+                        }
+                    }
                     PrimKind.CIRCLE -> drawOval(
                         color = color,
                         topLeft = Offset(px, py),

@@ -99,7 +99,7 @@ object ModelJson {
     private fun shapeKindOf(name: String): ShapeKind = runCatching { ShapeKind.valueOf(name.uppercase()) }
         .getOrDefault(ShapeKind.RECT)
 
-    /** 图元：最多 8 个，坐标钳到 0..1，缺字段的图元丢掉。 */
+    /** 图元：最多 24 个，坐标钳到 0..1，缺字段的图元丢掉。 */
     private fun primsFromJson(array: JSONArray?): List<ShapePrim> {
         if (array == null) return emptyList()
         val out = ArrayList<ShapePrim>()
@@ -107,8 +107,10 @@ object ModelJson {
             val o = array.optJSONObject(i) ?: continue
             val kind = when (o.optString("kind").lowercase()) {
                 "rect" -> PrimKind.RECT
-                "circle" -> PrimKind.CIRCLE
+                "roundrect", "round_rect", "rounded" -> PrimKind.ROUND_RECT
+                "circle", "ellipse" -> PrimKind.CIRCLE
                 "line" -> PrimKind.LINE
+                "poly", "polyline" -> PrimKind.POLY
                 "text" -> PrimKind.TEXT
                 else -> null
             } ?: continue
@@ -119,9 +121,33 @@ object ModelJson {
                     y = o.optDouble("y", 0.0).toFloat().coerceIn(0f, 1f),
                     w = o.optDouble("w", 0.0).toFloat().coerceIn(0f, 1f),
                     h = o.optDouble("h", 0.0).toFloat().coerceIn(0f, 1f),
-                    text = o.optString("text")
+                    text = o.optString("text"),
+                    points = pointsFromJson(o.optJSONArray("points")),
+                    r = o.optDouble("r", 0.0).toFloat().coerceIn(0f, 1f)
                 )
             )
+        }
+        return out
+    }
+
+    /** 折线拐点：[x,y] 数组或 {x,y} 对象都认，钳到 0..1 后平铺成 x,y,x,y… */
+    private fun pointsFromJson(array: JSONArray?): List<Float> {
+        if (array == null) return emptyList()
+        val out = ArrayList<Float>()
+        for (i in 0 until array.length()) {
+            val x: Double
+            val y: Double
+            val pair = array.optJSONArray(i)
+            if (pair != null) {
+                x = pair.optDouble(0, 0.0)
+                y = pair.optDouble(1, 0.0)
+            } else {
+                val o = array.optJSONObject(i) ?: continue
+                x = o.optDouble("x", 0.0)
+                y = o.optDouble("y", 0.0)
+            }
+            out.add(x.toFloat().coerceIn(0f, 1f))
+            out.add(y.toFloat().coerceIn(0f, 1f))
         }
         return out
     }
@@ -137,6 +163,8 @@ object ModelJson {
                     .put("w", p.w.toDouble())
                     .put("h", p.h.toDouble())
                     .put("text", p.text)
+                    .put("points", JSONArray(p.points))
+                    .put("r", p.r.toDouble())
             )
         }
         return arr
